@@ -252,6 +252,83 @@ class ClientsRepositoryTest {
             assertEquals("client-cash", defaultClient.id)
         }
 
+    @Test
+    fun `createClient no copia contacto ni ubicacion del cliente por defecto`() =
+        runBlocking {
+            transaction(database) {
+                exec("INSERT INTO parametros_generales (cod_empresa, default_cod_cliente_factura) VALUES (1, '999999999')")
+                ClientsTable.update({ ClientsTable.codCliente eq "999999999" }) {
+                    it[direccionNivel1] = "8"
+                    it[direccionNivel2] = "8-8"
+                    it[direccionNivel3] = "8-8-9"
+                    it[codTipoPrecio] = 3
+                }
+            }
+
+            val created = repository.createClient(database, "PA", CreateClientRequest(name = "juan perez"))
+
+            assertEquals("JUAN PEREZ", created.name)
+            assertEquals("00000", created.identification)
+            assertEquals("", created.email)
+            assertEquals("", created.phone)
+            assertEquals("", created.address)
+            assertEquals("", created.addressLevel1)
+            assertEquals(3, created.codTipoPrecio)
+            assertEquals(170, created.countryId)
+        }
+
+    @Test
+    fun `createClient guarda pais extranjero y normaliza telefono`() =
+        runBlocking {
+            val created =
+                repository.createClient(
+                    database,
+                    "PA",
+                    CreateClientRequest(
+                        identification = "X1234567",
+                        name = "JOHN DOE",
+                        clientTypeId = 4,
+                        foreignAuthTypeId = "02",
+                        foreignCountryId = 233,
+                        phone = "66667777",
+                        email = " john@doe.com ",
+                    ),
+                )
+
+            assertEquals(233, created.foreignCountryId)
+            assertEquals("02", created.foreignAuthTypeId)
+            assertEquals("6666-7777", created.phone)
+            assertEquals("john@doe.com", created.email)
+        }
+
+    @Test
+    fun `findByIdentification ignora genericos y en Venezuela compara sin separadores`() =
+        runBlocking {
+            transaction(database) {
+                ClientsTable.update({ ClientsTable.idCliente eq "client-cash" }) { it[rif] = "J-12345678-9" }
+                ClientsTable.update({ ClientsTable.idCliente eq "client-credit" }) { it[rif] = "00000" }
+            }
+
+            assertEquals("client-cash", repository.findByIdentification(database, "VE", "j123456789")?.id)
+            assertEquals("client-cash", repository.findByIdentification(database, "VE", "J-123456789")?.id)
+            assertNull(repository.findByIdentification(database, "PA", "00000"))
+            assertNull(repository.findByIdentification(database, "PA", "J123456789"))
+            assertEquals("client-generic", repository.findByIdentification(database, "PA", "ID-client-generic")?.id)
+        }
+
+    @Test
+    fun `createClient en Venezuela deduce el tipo de contribuyente del RIF`() =
+        runBlocking {
+            val created =
+                repository.createClient(
+                    database,
+                    "VE",
+                    CreateClientRequest(identification = "j-12345678-9", name = "COMERCIAL XYZ", address = "CARACAS"),
+                )
+            assertEquals("J-12345678-9", created.identification)
+            assertEquals(2, created.taxpayerTypeId)
+        }
+
     private fun insertClient(
         id: String,
         code: String = id,

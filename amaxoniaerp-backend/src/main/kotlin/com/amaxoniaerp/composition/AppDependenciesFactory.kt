@@ -5,8 +5,10 @@ import com.amaxoniaerp.features.auth.domain.AuthService
 import com.amaxoniaerp.features.caja.application.CajaSessionWorkflow
 import com.amaxoniaerp.features.caja.data.CajaRepository
 import com.amaxoniaerp.features.caja.data.ExposedCajaSessionStore
+import com.amaxoniaerp.features.clients.application.ClientLookupService
 import com.amaxoniaerp.features.companies.domain.CompanyService
 import com.amaxoniaerp.features.electronicinvoice.application.ElectronicInvoiceProcessorFactory
+import com.amaxoniaerp.features.electronicinvoice.pac.thefactory.TheFactoryHkaRucSoapClient
 import com.amaxoniaerp.features.kiosk.application.KioskService
 import com.amaxoniaerp.features.kiosk.application.KioskYappyService
 import com.amaxoniaerp.features.kiosk.application.PlaceKioskOrderService
@@ -69,6 +71,10 @@ fun buildAppDependencies(application: Application): AppDependencies {
             yappyGateway = YappyClient(yappyHttpClient),
             yappyQrType = yappyQrType,
         )
+    val clients =
+        ClientDependencies(
+            ClientLookupService(repositories.clientsRepository, TheFactoryHkaRucSoapClient(feHttpClient)),
+        )
     val routingConfig =
         RoutingConfig(
             dataBasePath = dataBasePath,
@@ -82,6 +88,7 @@ fun buildAppDependencies(application: Application): AppDependencies {
         mesas = mesas,
         fiscal = FiscalDependencies(feDependencies, creditNoteDependencies),
         kiosk = kiosk,
+        clients = clients,
         routingConfig = routingConfig,
     )
 }

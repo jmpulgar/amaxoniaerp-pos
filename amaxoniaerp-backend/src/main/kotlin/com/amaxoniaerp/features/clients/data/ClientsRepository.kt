@@ -4,12 +4,16 @@ import com.amaxoniaerp.core.database.dbQuery
 import com.amaxoniaerp.core.time.BusinessClock
 import com.amaxoniaerp.features.caja.data.SucursalTable
 import com.amaxoniaerp.features.caja.data.VendedorTable
+import com.amaxoniaerp.features.clients.application.ClientLookupStore
 import com.amaxoniaerp.features.clients.domain.AccountStatementItem
 import com.amaxoniaerp.features.clients.domain.AccountStatementResponse
 import com.amaxoniaerp.features.clients.domain.Client
+import com.amaxoniaerp.features.clients.domain.ClientRules
 import com.amaxoniaerp.features.clients.domain.ClientSucursal
 import com.amaxoniaerp.features.clients.domain.CreateClientRequest
+import com.amaxoniaerp.features.clients.domain.HkaRucCredentials
 import com.amaxoniaerp.features.companies.data.ParametrosGeneralesTableFactory
+import com.amaxoniaerp.features.companies.data.ParametrosGeneralesTablePA
 import org.jetbrains.exposed.sql.Database
 import org.jetbrains.exposed.sql.Op
 import org.jetbrains.exposed.sql.ResultRow
@@ -39,6 +43,8 @@ private const val DEFAULT_ZONE_CODE = "1"
 private const val DEFAULT_ENTITY_CODE = "1"
 private const val DEFAULT_ZERO_AMOUNT_STRING = "0.00"
 private const val DEFAULT_FOREIGN_AUTH_TYPE = "01"
+private const val DEFAULT_DV = "00"
+private const val DEFAULT_PRICE_TYPE = 2
 
 private fun String.fallback(
     existing: String?,
@@ -51,54 +57,77 @@ private data class EffectiveClientValues(
     val clientType: Int,
     val taxpayerType: Int,
     val country: Int,
-    val address: String,
-    val level1: String,
-    val level2: String,
-    val level3: String,
-    val phone: String,
-    val email: String,
     val priceType: Int,
+    val phone: String,
 )
 
+/**
+ * Valores que se guardan al crear. Del cliente por defecto de la empresa solo se
+ * hereda configuración (país, tipo de cliente/precio, cuenta, vendedor, zona);
+ * nunca datos de contacto o fiscales: correo, teléfono, dirección, ubicación e
+ * identificación son los que envía el usuario (validados en [ClientRules]).
+ */
 private fun resolveEffectiveClientValues(
+    countryCode: String,
     request: CreateClientRequest,
     defaultClient: Client?,
+    companyCountryId: Int?,
 ): EffectiveClientValues {
-    val isConsumidorFinal = request.identification.isBlank() || request.identification == "00000"
-    return if (isConsumidorFinal && defaultClient != null) {
-        EffectiveClientValues(
-            identification = defaultClient.identification.ifBlank { "00000" },
-            dv = defaultClient.dv.ifBlank { "00" },
-            clientType = defaultClient.clientTypeId,
-            taxpayerType = defaultClient.taxpayerTypeId,
-            country = defaultClient.countryId,
-            address = defaultClient.address.ifBlank { "PANAMA" },
-            level1 = defaultClient.addressLevel1.ifBlank { "8" },
-            level2 = defaultClient.addressLevel2.ifBlank { "8-8" },
-            level3 = defaultClient.addressLevel3.ifBlank { "8-8-9" },
-            phone = defaultClient.phone.ifBlank { "9999-9999" },
-            email = defaultClient.email.ifBlank { "email@correo.com" },
-            priceType = defaultClient.codTipoPrecio,
-        )
-    } else {
-        EffectiveClientValues(
-            identification = request.identification.trim().ifBlank { "00000" },
-            dv = request.dv.trim().ifBlank { "00" },
-            clientType = if (request.clientTypeId > 0) request.clientTypeId else 2,
-            taxpayerType = if (request.taxpayerTypeId > 0) request.taxpayerTypeId else 1,
-            country = if (request.countryId > 0) request.countryId else DEFAULT_PANAMA_COUNTRY_ID,
-            address = request.address.trim().ifBlank { "PANAMA" },
-            level1 = request.addressLevel1.trim().ifBlank { "8" },
-            level2 = request.addressLevel2.trim().ifBlank { "8-8" },
-            level3 = request.addressLevel3.trim().ifBlank { "8-8-9" },
-            phone = request.phone.trim().ifBlank { "9999-9999" },
-            email = request.email.trim().ifBlank { "email@correo.com" },
-            priceType = if (request.codTipoPrecio > 0) request.codTipoPrecio else 2,
-        )
-    }
+    val isVenezuela = countryCode.equals("VE", ignoreCase = true)
+    val identification =
+        if (isVenezuela) {
+            request.identification.trim().uppercase()
+        } else {
+            request.identification.trim().ifBlank { ClientRules.PA_GENERIC_IDENTIFICATION }
+        }
+    return EffectiveClientValues(
+        identification = identification,
+        dv = request.dv.trim().ifBlank { DEFAULT_DV },
+        clientType =
+            request.clientTypeId.takeIf { it > 0 }
+                ?: defaultClient?.clientTypeId?.takeIf { it > 0 }
+                ?: ClientRules.CONSUMIDOR_FINAL,
+        taxpayerType =
+            when {
+                isVenezuela -> ClientRules.veTaxpayerType(identification)
+                request.taxpayerTypeId > 0 -> request.taxpayerTypeId
+                else -> ClientRules.TAXPAYER_NATURAL
+            },
+        country =
+            request.countryId.takeIf { it > 0 }
+                ?: companyCountryId
+                ?: defaultClient?.countryId?.takeIf { it > 0 }
+                ?: DEFAULT_PANAMA_COUNTRY_ID,
+        priceType =
+            request.codTipoPrecio.takeIf { it > 0 }
+                ?: defaultClient?.codTipoPrecio?.takeIf { it > 0 }
+                ?: DEFAULT_PRICE_TYPE,
+        phone = ClientRules.normalizePhone(countryCode, request.phone),
+    )
 }
 
-class ClientsRepository {
+private fun identificationCandidates(
+    countryCode: String,
+    identification: String,
+): List<String> {
+    val trimmed = identification.trim()
+    if (!countryCode.equals("VE", ignoreCase = true)) return listOf(trimmed)
+    val key = ClientRules.veRifKey(trimmed)
+    if (key.length < 2) return listOf(trimmed)
+    val prefix = key.first()
+    val digits = key.drop(1)
+    val body = digits.dropLast(1)
+    val check = digits.last()
+    return listOf(
+        trimmed,
+        key,
+        "$prefix-$digits",
+        "$prefix-$body-$check",
+        "$prefix$body-$check",
+    ).distinct()
+}
+
+class ClientsRepository : ClientLookupStore {
     private val log = LoggerFactory.getLogger(ClientsRepository::class.java)
 
     suspend fun listClients(
@@ -171,22 +200,25 @@ class ClientsRepository {
             }
 
             val defaultClient = runCatching { findDefaultClientDirect(countryCode) }.getOrNull()
-            val effective = resolveEffectiveClientValues(request, defaultClient)
+            val companyCountryId = runCatching { findCountryIdByIso(countryCode) }.getOrNull()
+            val effective = resolveEffectiveClientValues(countryCode, request, defaultClient, companyCountryId)
+            val isForeign = effective.clientType == ClientRules.EXTRANJERO
 
             ClientsTable.insert {
                 it[idCliente] = newId
                 it[codCliente] = generatedCode
                 it[rif] = effective.identification
-                it[nombre] = request.name.uppercase()
-                it[apellido] = request.lastName.uppercase()
+                it[nombre] = request.name.trim().uppercase()
+                it[apellido] = request.lastName.trim().uppercase()
                 it[dv] = effective.dv
-                it[direccion] = effective.address.uppercase()
-                it[direccionNivel1] = effective.level1
-                it[direccionNivel2] = effective.level2
-                it[direccionNivel3] = effective.level3
-                it[tipoIdentificacionExtranjera] = request.foreignAuthTypeId.takeIf { !it.isNullOrBlank() } ?: "01"
+                it[direccion] = request.address.trim().uppercase()
+                it[direccionNivel1] = request.addressLevel1.trim()
+                it[direccionNivel2] = request.addressLevel2.trim()
+                it[direccionNivel3] = request.addressLevel3.trim()
+                it[tipoIdentificacionExtranjera] = request.foreignAuthTypeId.takeIf { !it.isNullOrBlank() } ?: DEFAULT_FOREIGN_AUTH_TYPE
+                it[paisExtranjero] = if (isForeign) request.foreignCountryId?.takeIf { id -> id > 0 } else null
                 it[telefonos] = effective.phone
-                it[email] = effective.email
+                it[email] = request.email.trim()
                 it[estado] = if (request.status) "A" else "I"
                 it[pais] = effective.country
                 it[codTipoCliente] = effective.clientType
@@ -250,13 +282,14 @@ class ClientsRepository {
                 addressLevel1 = request.addressLevel1,
                 addressLevel2 = request.addressLevel2,
                 addressLevel3 = request.addressLevel3,
-                phone = request.phone,
-                email = request.email,
+                phone = effective.phone,
+                email = request.email.trim(),
                 status = request.status,
-                clientTypeId = request.clientTypeId,
-                taxpayerTypeId = request.taxpayerTypeId,
+                clientTypeId = effective.clientType,
+                taxpayerTypeId = effective.taxpayerType,
                 foreignAuthTypeId = request.foreignAuthTypeId,
-                countryId = request.countryId,
+                countryId = effective.country,
+                foreignCountryId = request.foreignCountryId,
                 permiteCredito = request.permiteCredito,
                 diasCredito = request.diasCredito,
             )
@@ -266,6 +299,7 @@ class ClientsRepository {
         database: Database,
         id: String,
         request: CreateClientRequest,
+        countryCode: String = "PA",
     ): Client? =
         dbQuery(database) {
             val existing =
@@ -288,7 +322,7 @@ class ClientsRepository {
                     (ClientsTable.idCliente eq targetId) or (ClientsTable.idCliente eq id) or
                         (ClientsTable.codCliente eq id)
                 }) { stmt ->
-                    applyClientUpdate(stmt, request, existing)
+                    applyClientUpdate(stmt, request, existing, countryCode)
                 }
 
             if (updated == 0) {
@@ -306,11 +340,18 @@ class ClientsRepository {
         stmt: org.jetbrains.exposed.sql.statements.UpdateBuilder<*>,
         request: CreateClientRequest,
         existing: ResultRow,
+        countryCode: String,
     ) {
-        stmt[ClientsTable.rif] = request.identification.fallback(existing[ClientsTable.rif])
-        stmt[ClientsTable.nombre] = request.name.uppercase()
-        stmt[ClientsTable.apellido] = request.lastName.uppercase()
-        stmt[ClientsTable.dv] = request.dv
+        val identification =
+            request.identification
+                .trim()
+                .let { if (countryCode.equals("VE", ignoreCase = true)) it.uppercase() else it }
+                .fallback(existing[ClientsTable.rif])
+        val clientType = if (request.clientTypeId > 0) request.clientTypeId else existing[ClientsTable.codTipoCliente]
+        stmt[ClientsTable.rif] = identification
+        stmt[ClientsTable.nombre] = request.name.trim().uppercase()
+        stmt[ClientsTable.apellido] = request.lastName.trim().uppercase()
+        stmt[ClientsTable.dv] = request.dv.trim().ifBlank { DEFAULT_DV }
         stmt[ClientsTable.direccion] = request.address.uppercase().fallback(existing[ClientsTable.direccion])
         stmt[ClientsTable.direccionNivel1] = request.addressLevel1.fallback(existing[ClientsTable.direccionNivel1])
         stmt[ClientsTable.direccionNivel2] = request.addressLevel2.fallback(existing[ClientsTable.direccionNivel2])
@@ -318,14 +359,24 @@ class ClientsRepository {
         stmt[ClientsTable.tipoIdentificacionExtranjera] =
             request.foreignAuthTypeId.takeIf { !it.isNullOrBlank() }
                 ?: existing[ClientsTable.tipoIdentificacionExtranjera] ?: DEFAULT_FOREIGN_AUTH_TYPE
-        stmt[ClientsTable.telefonos] = request.phone.fallback(existing[ClientsTable.telefonos])
-        stmt[ClientsTable.email] = request.email.fallback(existing[ClientsTable.email])
+        stmt[ClientsTable.paisExtranjero] =
+            if (clientType == ClientRules.EXTRANJERO) {
+                request.foreignCountryId?.takeIf { it > 0 } ?: existing[ClientsTable.paisExtranjero]
+            } else {
+                null
+            }
+        stmt[ClientsTable.telefonos] =
+            ClientRules.normalizePhone(countryCode, request.phone).fallback(existing[ClientsTable.telefonos])
+        stmt[ClientsTable.email] = request.email.trim().fallback(existing[ClientsTable.email])
         stmt[ClientsTable.estado] = if (request.status) "A" else "I"
         stmt[ClientsTable.pais] = if (request.countryId > 0) request.countryId else existing[ClientsTable.pais]
-        stmt[ClientsTable.codTipoCliente] =
-            if (request.clientTypeId > 0) request.clientTypeId else existing[ClientsTable.codTipoCliente]
+        stmt[ClientsTable.codTipoCliente] = clientType
         stmt[ClientsTable.tipoContribuyente] =
-            if (request.taxpayerTypeId > 0) request.taxpayerTypeId else existing[ClientsTable.tipoContribuyente]
+            when {
+                countryCode.equals("VE", ignoreCase = true) -> ClientRules.veTaxpayerType(identification)
+                request.taxpayerTypeId > 0 -> request.taxpayerTypeId
+                else -> existing[ClientsTable.tipoContribuyente]
+            }
         stmt[ClientsTable.permiteCredito] = request.permiteCredito
         stmt[ClientsTable.limite] = request.limiteCredito
         stmt[ClientsTable.dias] = request.diasCredito
@@ -376,6 +427,69 @@ class ClientsRepository {
         stmt[ClientsTable.alterna] = request.alterna.fallback(existing[ClientsTable.alterna])
         stmt[ClientsTable.alterna2] = request.alterna2.fallback(existing[ClientsTable.alterna2])
     }
+
+    /** Cliente por `id_cliente` o `cod_cliente` (las ediciones aceptan ambos). */
+    suspend fun getClientByIdOrCode(
+        database: Database,
+        id: String,
+    ): Client? = dbQuery(database) { findClientByIdOrCode(id) }
+
+    /**
+     * Cliente existente con esa identificación, para no duplicarlo. Las
+     * identificaciones genéricas (`00000`, vacía, sólo ceros) nunca coinciden.
+     * Venezuela compara sin separadores (`J-12345678-9` = `J123456789`); Panamá
+     * compara exacto porque los guiones de la cédula son significativos.
+     */
+    override suspend fun findByIdentification(
+        database: Database,
+        countryCode: String,
+        identification: String,
+    ): Client? {
+        if (ClientRules.isGenericIdentification(countryCode, identification)) return null
+        val candidates = identificationCandidates(countryCode, identification)
+        return dbQuery(database) {
+            ClientsTable
+                .selectAll()
+                .where { ClientsTable.rif inList candidates }
+                .orderBy(ClientsTable.codCliente)
+                .limit(1)
+                .map { row -> mapRowToClient(row) }
+                .firstOrNull()
+        }
+    }
+
+    /**
+     * Endpoint SOAP y tokens de The Factory HKA de la empresa (sólo Panamá).
+     * `null` si la empresa no los tiene configurados.
+     */
+    override suspend fun readHkaRucCredentials(database: Database): HkaRucCredentials? =
+        dbQuery(database) {
+            val table = ParametrosGeneralesTablePA
+            table
+                .select(table.direccionEnvio, table.tokenEmpresa, table.tokenPassword)
+                .orderBy(table.codEmpresa)
+                .limit(1)
+                .firstOrNull()
+                ?.let { row ->
+                    HkaRucCredentials(
+                        serviceUrl = row[table.direccionEnvio].orEmpty().trim(),
+                        tokenEmpresa = row[table.tokenEmpresa].orEmpty().trim(),
+                        tokenPassword = row[table.tokenPassword].orEmpty().trim(),
+                    )
+                }?.takeIf {
+                    it.serviceUrl.startsWith("http", ignoreCase = true) &&
+                        it.tokenEmpresa.isNotEmpty() &&
+                        it.tokenPassword.isNotEmpty()
+                }
+        }
+
+    private fun findCountryIdByIso(countryCode: String): Int? =
+        PaisesLookupTable
+            .select(PaisesLookupTable.id)
+            .where { PaisesLookupTable.iso eq countryCode.uppercase() }
+            .limit(1)
+            .map { it[PaisesLookupTable.id] }
+            .firstOrNull()
 
     suspend fun getClientById(
         database: Database,
@@ -928,6 +1042,7 @@ class ClientsRepository {
             taxpayerTypeId = row[ClientsTable.tipoContribuyente],
             foreignAuthTypeId = row[ClientsTable.tipoIdentificacionExtranjera],
             countryId = row[ClientsTable.pais],
+            foreignCountryId = row[ClientsTable.paisExtranjero]?.takeIf { it > 0 },
             photoFilename = row[ClientsTable.foto],
             permiteCredito = row[ClientsTable.permiteCredito],
             diasCredito = row[ClientsTable.dias],

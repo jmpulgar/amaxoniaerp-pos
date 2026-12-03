@@ -22,6 +22,7 @@ data class Client(
     val taxpayerTypeId: Int,
     val foreignAuthTypeId: String? = null,
     val countryId: Int,
+    val foreignCountryId: Int? = null,
     val photoFilename: String? = null,
     val permiteCredito: Boolean = false,
     val diasCredito: Int = 0,
@@ -82,7 +83,10 @@ data class CreateClientRequest(
     val clientTypeId: Int = 2,
     val taxpayerTypeId: Int = 2,
     val foreignAuthTypeId: String? = null,
-    val countryId: Int = 170,
+    /** 0 = país de la empresa. */
+    val countryId: Int = 0,
+    /** País del cliente extranjero (tipo 4, Panamá): `clientes.paisExtranjero`. */
+    val foreignCountryId: Int? = null,
     val dv: String = "",
     val nombreComercial: String = "",
     val representante: String = "",
@@ -101,7 +105,8 @@ data class CreateClientRequest(
     val tolerancia: Int = 0,
     val porcParcial: Double = 0.0,
     val porcDescuentoGlobal: Double = 0.0,
-    val codTipoPrecio: Int = 2,
+    /** 0 = heredar el tipo de precio del cliente por defecto de la empresa. */
+    val codTipoPrecio: Int = 0,
     val cuentaContable: String = "",
     val codVendedor: String = "",
     val codZona: String = "",
@@ -127,6 +132,21 @@ data class CreateClientRequest(
     val alterna2: String = "",
     val status: Boolean = true,
     val sellerId: Int? = null,
+)
+
+/**
+ * Resultado de buscar una identificación antes de crear un cliente.
+ * `source`: `LOCAL` (ya existe en la empresa), `DGI` (datos de The Factory HKA) o `NONE`.
+ */
+@Serializable
+data class ClientLookupResponse(
+    val source: String,
+    val client: Client? = null,
+    val identification: String = "",
+    val dv: String = "",
+    val name: String = "",
+    val taxpayerTypeId: Int? = null,
+    val message: String = "",
 )
 
 @Serializable

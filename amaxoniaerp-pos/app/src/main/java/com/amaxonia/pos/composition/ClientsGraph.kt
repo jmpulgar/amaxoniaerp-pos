@@ -1,5 +1,6 @@
 package com.amaxonia.pos.composition
 
+import com.amaxonia.pos.BuildConfig
 import com.amaxonia.pos.ui.clients.ClientFormViewModel
 import com.amaxonia.pos.ui.clients.ClientListViewModel
 
@@ -18,8 +19,16 @@ object ClientsGraph {
 
     fun clientFormViewModel(): ClientFormViewModel =
         ClientFormViewModel(
-            DependencyContainer.clientRepository,
-            DependencyContainer.addressCatalogRepository,
-            DependencyContainer.clientFormCatalogSource,
+            clientRepository = DependencyContainer.clientRepository,
+            addressCatalogRepository = DependencyContainer.addressCatalogRepository,
+            catalogSource = DependencyContainer.clientFormCatalogSource,
+            countryCodeProvider = {
+                DependencyContainer.posConfigurationRepository.currentCountry()?.code
+                    ?: BuildConfig.DEFAULT_COUNTRY_CODE
+            },
+            sellerIdProvider = {
+                DependencyContainer.cartRepository.currentSeller.value
+                    ?.id
+            },
         )
 }

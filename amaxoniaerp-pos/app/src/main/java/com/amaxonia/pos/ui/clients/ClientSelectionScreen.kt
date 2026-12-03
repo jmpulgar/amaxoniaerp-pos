@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -16,10 +17,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -28,7 +30,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Scaffold
@@ -46,6 +47,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.amaxonia.pos.composition.AppGraph
 import com.amaxonia.pos.domain.model.Client
@@ -57,6 +60,10 @@ fun ClientSelectionScreen(
     viewModel: ClientListViewModel =
         injectedViewModel {
             AppGraph.clients.clientListViewModel()
+        },
+    formViewModel: ClientFormViewModel =
+        injectedViewModel {
+            AppGraph.clients.clientFormViewModel()
         },
     onBack: () -> Unit,
     onClientSelected: (Client) -> Unit,
@@ -77,19 +84,12 @@ fun ClientSelectionScreen(
     }
 
     if (showQuickCreateDialog) {
-        QuickCreateClientDialog(
-            isSaving = state.isCreatingQuickClient,
-            errorMessage = state.quickClientError,
-            onDismiss = {
+        QuickClientDialog(
+            viewModel = formViewModel,
+            onDismiss = { showQuickCreateDialog = false },
+            onClientReady = { client ->
                 showQuickCreateDialog = false
-                viewModel.clearQuickClientError()
-            },
-            onConfirm = { name ->
-                viewModel.createQuickClient(name) { created ->
-                    showQuickCreateDialog = false
-                    viewModel.clearQuickClientError()
-                    onClientSelected(created)
-                }
+                onClientSelected(client)
             },
         )
     }
@@ -101,7 +101,7 @@ fun ClientSelectionScreen(
             if (state.canCreateClients) {
                 FloatingActionButton(
                     onClick = {
-                        viewModel.clearQuickClientError()
+                        formViewModel.loadClient(null)
                         showQuickCreateDialog = true
                     },
                     containerColor = MaterialTheme.colorScheme.primary,
@@ -232,70 +232,96 @@ fun ClientSelectionItem(
     }
 }
 
+/**
+ * Alta rápida desde el selector: pide sólo lo obligatorio según el país y el
+ * tipo de cliente, busca la identificación (cliente existente / DGI) y deja
+ * correo y teléfono como opcionales.
+ */
 @Composable
-private fun QuickCreateClientDialog(
-    isSaving: Boolean,
-    errorMessage: String?,
+private fun QuickClientDialog(
+    viewModel: ClientFormViewModel,
     onDismiss: () -> Unit,
-    onConfirm: (String) -> Unit,
+    onClientReady: (Client) -> Unit,
 ) {
-    var name by remember { mutableStateOf("") }
-
-    AlertDialog(
-        onDismissRequest = { if (!isSaving) onDismiss() },
-        title = {
-            Text(
-                text = "Nuevo cliente",
-                fontWeight = FontWeight.Bold,
-            )
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = "Ingrese el nombre del cliente. Se registrará como consumidor final.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    label = { Text("Nombre del cliente") },
-                    singleLine = true,
-                    enabled = !isSaving,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                if (!errorMessage.isNullOrBlank()) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    Dialog(
+        onDismissRequest = { if (!state.isSaving) onDismiss() },
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Card(
+            modifier = Modifier.fillMaxWidth(QUICK_DIALOG_WIDTH_FRACTION).heightIn(max = QUICK_DIALOG_MAX_HEIGHT.dp),
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        ) {
+            Column(modifier = Modifier.padding(20.dp)) {
+                Text(text = "Nuevo cliente", fontWeight = FontWeight.Bold, fontSize = 20.sp)
+                Column(
+                    modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+                ) {
+                    QuickClientFields(state = state, viewModel = viewModel, onUseExisting = onClientReady)
+                }
+                state.error?.let { error ->
                     Text(
-                        text = errorMessage,
+                        text = error,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.padding(top = 8.dp),
                     )
                 }
+                QuickClientActions(
+                    isSaving = state.isSaving,
+                    enabled = !state.isLoading,
+                    onDismiss = onDismiss,
+                    onConfirm = { viewModel.saveClient(onClientReady) },
+                )
             }
-        },
-        confirmButton = {
-            Button(
-                onClick = { onConfirm(name) },
-                enabled = name.isNotBlank() && !isSaving,
-            ) {
-                if (isSaving) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(18.dp),
-                        strokeWidth = 2.dp,
-                        color = MaterialTheme.colorScheme.onPrimary,
-                    )
-                } else {
-                    Text("Crear y seleccionar")
-                }
-            }
-        },
-        dismissButton = {
-            TextButton(
-                onClick = onDismiss,
-                enabled = !isSaving,
-            ) {
-                Text("Cancelar")
-            }
-        },
-    )
+        }
+    }
 }
+
+@Composable
+private fun QuickClientFields(
+    state: ClientFormState,
+    viewModel: ClientFormViewModel,
+    onUseExisting: (Client) -> Unit,
+) {
+    if (!state.isVenezuela) ClientTypeField(state, viewModel)
+    IdentificationFields(state, viewModel, onUseExisting = onUseExisting)
+    TaxpayerTypeField(state, viewModel)
+    NameFields(state, viewModel)
+    if (state.showsForeignFields) ForeignCountryField(state, viewModel)
+    if (state.quickShowsLocation) LocationFields(state, viewModel)
+    if (state.quickShowsAddress) AddressDetailField(state, viewModel)
+    ContactFields(state, viewModel)
+}
+
+@Composable
+private fun QuickClientActions(
+    isSaving: Boolean,
+    enabled: Boolean,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+        horizontalArrangement = Arrangement.End,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        TextButton(onClick = onDismiss, enabled = !isSaving) { Text("Cancelar") }
+        Spacer(modifier = Modifier.width(8.dp))
+        Button(onClick = onConfirm, enabled = enabled && !isSaving) {
+            if (isSaving) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(18.dp),
+                    strokeWidth = 2.dp,
+                    color = MaterialTheme.colorScheme.onPrimary,
+                )
+            } else {
+                Text("Crear y seleccionar")
+            }
+        }
+    }
+}
+
+private const val QUICK_DIALOG_WIDTH_FRACTION = 0.92f
+private const val QUICK_DIALOG_MAX_HEIGHT = 640

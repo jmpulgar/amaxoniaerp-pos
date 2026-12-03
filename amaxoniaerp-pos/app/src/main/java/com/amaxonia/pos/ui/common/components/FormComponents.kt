@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenuItem
@@ -54,6 +56,11 @@ fun PosTextInput(
     label: String,
     value: String,
     modifier: Modifier = Modifier,
+    error: String? = null,
+    enabled: Boolean = true,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    keyboardActions: KeyboardActions = KeyboardActions.Default,
+    trailingIcon: (@Composable () -> Unit)? = null,
     onValueChange: (String) -> Unit,
 ) {
     Column(modifier = modifier.padding(vertical = 6.dp)) {
@@ -64,6 +71,11 @@ fun PosTextInput(
             onValueChange = onValueChange,
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(10.dp),
+            enabled = enabled,
+            isError = error != null,
+            trailingIcon = trailingIcon,
+            keyboardOptions = keyboardOptions,
+            keyboardActions = keyboardActions,
             colors =
                 OutlinedTextFieldDefaults.colors(
                     focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
@@ -75,6 +87,19 @@ fun PosTextInput(
                 ),
             singleLine = true,
         )
+        FieldError(error)
+    }
+}
+
+@Composable
+private fun FieldError(error: String?) {
+    if (error != null) {
+        Text(
+            text = error,
+            fontSize = 12.sp,
+            color = MaterialTheme.colorScheme.error,
+            modifier = Modifier.padding(start = 4.dp, top = 2.dp),
+        )
     }
 }
 
@@ -85,6 +110,7 @@ fun PosDropdown(
     options: List<String>,
     selectedOption: String,
     enabled: Boolean = true,
+    error: String? = null,
     onOptionSelected: (String) -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
@@ -101,6 +127,7 @@ fun PosDropdown(
                 onValueChange = {},
                 readOnly = true,
                 enabled = enabled,
+                isError = error != null,
                 trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
                 modifier =
                     Modifier
@@ -135,6 +162,7 @@ fun PosDropdown(
                 }
             }
         }
+        FieldError(error)
     }
 }
 

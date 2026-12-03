@@ -3,6 +3,7 @@ package com.amaxoniaerp.composition
 import com.amaxoniaerp.features.auth.domain.AuthService
 import com.amaxoniaerp.features.caja.application.CajaSessionWorkflow
 import com.amaxoniaerp.features.caja.data.CajaRepository
+import com.amaxoniaerp.features.clients.application.ClientLookupService
 import com.amaxoniaerp.features.clients.data.ClientTypesRepository
 import com.amaxoniaerp.features.clients.data.ClientsRepository
 import com.amaxoniaerp.features.cobranza.data.CobranzaRepository
@@ -33,7 +34,13 @@ class AppDependencies(
     val mesas: MesasDependencies,
     val fiscal: FiscalDependencies,
     val kiosk: KioskDependencies,
+    val clients: ClientDependencies,
     val routingConfig: RoutingConfig,
+)
+
+/** Clientes: búsqueda de identificación (BD de la empresa + DGI vía The Factory HKA). */
+class ClientDependencies(
+    val lookupService: ClientLookupService,
 )
 
 /** Servicios de autenticación/empresa (two-tier login + selección de empresa). */

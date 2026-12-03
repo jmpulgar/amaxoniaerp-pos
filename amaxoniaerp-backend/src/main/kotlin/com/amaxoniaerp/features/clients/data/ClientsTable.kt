@@ -106,3 +106,11 @@ object ClientSucursalTable : Table("cliente_sucursal") {
 
     override val primaryKey = PrimaryKey(sucursalId)
 }
+
+/** Catálogo de países, sólo para resolver el id del país de la empresa por ISO. */
+object PaisesLookupTable : Table("paises") {
+    val id = integer("id")
+    val iso = varchar("iso", S.VARCHAR_LENGTH_5)
+
+    override val primaryKey = PrimaryKey(id)
+}

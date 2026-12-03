@@ -9,12 +9,14 @@ import com.amaxonia.pos.data.remote.ApiService
 import com.amaxonia.pos.data.remote.ClientQueryParams
 import com.amaxonia.pos.data.remote.NetworkMonitor
 import com.amaxonia.pos.data.remote.createClient
-import com.amaxonia.pos.data.remote.dto.CreateClientRequest
 import com.amaxonia.pos.data.remote.getClients
 import com.amaxonia.pos.data.remote.getDefaultClient
+import com.amaxonia.pos.data.remote.lookupClient
 import com.amaxonia.pos.data.remote.updateClient
 import com.amaxonia.pos.data.sync.OfflineSyncScope
 import com.amaxonia.pos.domain.model.Client
+import com.amaxonia.pos.domain.model.ClientLookupResult
+import com.amaxonia.pos.domain.model.TaxpayerType
 import com.amaxonia.pos.domain.model.offline.ClientFilterMode
 import com.amaxonia.pos.domain.repository.ClientRepository
 
@@ -244,32 +246,15 @@ class OfflineFirstClientRepository(
         }
     }
 
-    override suspend fun createQuickClient(
-        name: String,
+    override suspend fun createClient(
+        client: Client,
         sellerId: Int?,
     ): Result<Client> {
         val token =
             localStore.readCompanySession()?.token
                 ?: return Result.failure(IllegalStateException("No hay empresa seleccionada"))
-        val request =
-            CreateClientRequest(
-                identification = "00000",
-                name = name.trim().uppercase(),
-                lastName = "",
-                address = "PANAMA",
-                phone = "",
-                email = "",
-                clientTypeId = 2,
-                taxpayerTypeId = 1,
-                countryId = 170,
-                addressLevel1 = "",
-                addressLevel2 = "",
-                addressLevel3 = "",
-                dv = "00",
-                sellerId = sellerId,
-            )
         return runCatching {
-            val saved = apiService.createClient(token, request)
+            val saved = apiService.createClient(token, client.toCreateRequest(sellerId))
             if (saved.id.isNullOrBlank()) {
                 error("No se pudo obtener el ID del cliente creado")
             }
@@ -278,6 +263,39 @@ class OfflineFirstClientRepository(
                 clientDao.insertAll(listOf(saved.toEntity()))
             }
             saved.toDomain()
+        }
+    }
+
+    override suspend fun lookupClient(
+        identification: String,
+        taxpayerType: TaxpayerType?,
+    ): Result<ClientLookupResult> {
+        val token =
+            localStore.readCompanySession()?.token
+                ?: return Result.failure(IllegalStateException("No hay empresa seleccionada"))
+        val taxpayerTypeId =
+            when (taxpayerType) {
+                TaxpayerType.NATURAL -> 1
+                TaxpayerType.JURIDICO -> 2
+                null -> null
+            }
+        return runCatching {
+            val dto = apiService.lookupClient(token, identification.trim(), taxpayerTypeId)
+            when {
+                dto.source == "LOCAL" && dto.client != null -> ClientLookupResult.Existing(dto.client.toDomain())
+                dto.source == "DGI" ->
+                    ClientLookupResult.Registry(
+                        dv = dto.dv,
+                        name = dto.name,
+                        taxpayerType =
+                            when (dto.taxpayerTypeId) {
+                                1 -> TaxpayerType.NATURAL
+                                2 -> TaxpayerType.JURIDICO
+                                else -> null
+                            },
+                    )
+                else -> ClientLookupResult.NotFound(dto.message)
+            }
         }
     }
 

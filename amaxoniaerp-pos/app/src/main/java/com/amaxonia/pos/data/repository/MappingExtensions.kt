@@ -11,6 +11,7 @@ import com.amaxonia.pos.data.remote.dto.ProductOptionGroupDto
 import com.amaxonia.pos.data.remote.dto.ProductOptionItemDto
 import com.amaxonia.pos.data.remote.dto.ProductStockResponseDto
 import com.amaxonia.pos.domain.model.Client
+import com.amaxonia.pos.domain.model.ClientRules
 import com.amaxonia.pos.domain.model.Company
 import com.amaxonia.pos.domain.model.CompanySummary
 import com.amaxonia.pos.domain.model.ForeignIdType
@@ -228,6 +229,7 @@ fun ClientDto.toDomain(): Client =
         // CORRECCIÓN 1: Usamos taxpayerTypeId (Int) que viene del backend
         taxpayerType = taxpayerTypeId.toTaxpayerType(),
         countryId = countryId ?: 0,
+        foreignCountryId = foreignCountryId,
         clientTypeId = clientTypeId ?: 1,
         addressLevel1 = addressLevel1.orEmpty(),
         addressLevel2 = addressLevel2.orEmpty(),
@@ -245,22 +247,23 @@ fun ClientDto.toDomain(): Client =
 
 fun Client.toCreateRequest(sellerId: Int? = null): CreateClientRequest =
     CreateClientRequest(
-        identification = if (clientTypeId == 4) foreignIdNumber else ruc.ifBlank { cedula.ifBlank { id } },
-        name = firstName,
-        lastName = lastName,
-        address = addressDetail,
-        phone = phone,
-        email = email,
+        identification = ClientRules.identificationOf(this),
+        name = firstName.trim(),
+        lastName = lastName.trim(),
+        address = addressDetail.trim(),
+        phone = phone.trim(),
+        email = email.trim(),
         clientTypeId = clientTypeId,
         // CORRECCIÓN 3: El campo ahora se llama taxpayerTypeId y espera un Int
         taxpayerTypeId = taxpayerType.toApiValue(),
         // CORRECCIÓN 4: Enviar el código de extranjero si aplica
         foreignAuthTypeId = if (clientTypeId == 4) foreignIdType.toApiCode() else null,
         countryId = countryId,
+        foreignCountryId = if (clientTypeId == ClientRules.EXTRANJERO) foreignCountryId else null,
         addressLevel1 = addressLevel1,
         addressLevel2 = addressLevel2,
         addressLevel3 = addressLevel3,
-        dv = dv.ifBlank { if (clientTypeId == 2) "00" else "00" },
+        dv = dv.trim(),
         sellerId = sellerId,
     )
 

@@ -149,7 +149,7 @@ private fun Route.installPosRoutes(deps: AppDependencies) {
     kioskRoutes(deps.kiosk.kioskService)
 
     // Rutas auxiliares que aún podrían necesitar refactoring
-    clientsRoutes(deps.repositories.clientsRepository)
+    clientsRoutes(deps.repositories.clientsRepository, deps.clients.lookupService)
     clientTypesRoutes(deps.repositories.clientTypesRepository)
     facturasRoutes(deps.repositories.facturasRepository, deps.fiscal.feDependencies.panamaProcessor)
     geographyRoutes(deps.repositories.geographyRepository)

@@ -35,6 +35,8 @@ data class Client(
     val foreignIdNumber: String = "",
     val country: String = "Panamá",
     val countryId: Int = 170,
+    /** País del cliente extranjero (Panamá, tipo 4). */
+    val foreignCountryId: Int? = null,
     val province: String = "",
     val district: String = "",
     val corregimiento: String = "",

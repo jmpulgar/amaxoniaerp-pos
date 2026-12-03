@@ -21,6 +21,7 @@ data class ClientDto(
     val foreignAuthTypeId: String? = null,
     // --------------------
     val countryId: Int? = null,
+    val foreignCountryId: Int? = null,
     val clientTypeId: Int? = null,
     val codTipoPrecio: Int? = null,
     @kotlinx.serialization.SerialName("cod_tipo_precio")
@@ -52,12 +53,26 @@ data class CreateClientRequest(
     val taxpayerTypeId: Int,
     // Agregamos el campo opcional para cuando creas un extranjero
     val foreignAuthTypeId: String? = null,
+    /** 0 = país de la empresa (lo resuelve el backend). */
     val countryId: Int,
+    val foreignCountryId: Int? = null,
     val addressLevel1: String,
     val addressLevel2: String,
     val addressLevel3: String,
-    val dv: String = "00",
+    val dv: String = "",
     val sellerId: Int? = null,
+)
+
+/** Respuesta de `GET clients/lookup`: `source` = LOCAL, DGI o NONE. */
+@Serializable
+data class ClientLookupDto(
+    val source: String = "NONE",
+    val client: ClientDto? = null,
+    val identification: String = "",
+    val dv: String = "",
+    val name: String = "",
+    val taxpayerTypeId: Int? = null,
+    val message: String = "",
 )
 
 @Serializable

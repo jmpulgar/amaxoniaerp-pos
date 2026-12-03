@@ -2,9 +2,13 @@ package com.amaxoniaerp.features.clients.route
 
 import com.amaxoniaerp.core.tenant.connectDatabase
 import com.amaxoniaerp.core.tenant.resolveCompanyRequestContext
+import com.amaxoniaerp.features.clients.application.ClientLookupService
 import com.amaxoniaerp.features.clients.data.ClientsRepository
+import com.amaxoniaerp.features.clients.domain.ClientFieldError
+import com.amaxoniaerp.features.clients.domain.ClientRules
 import com.amaxoniaerp.features.clients.domain.ClientsListResponse
 import com.amaxoniaerp.features.clients.domain.CreateClientRequest
+import com.amaxoniaerp.features.clients.domain.toFiscalInput
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.auth.authenticate
@@ -19,14 +23,20 @@ import org.jetbrains.exposed.sql.Database
 
 private const val DEFAULT_PAGE_LIMIT = 100
 private const val MAX_PAGE_LIMIT = 1_000
+private const val ERR_CLIENT_INVALID = "CLIENT_INVALID"
+private const val ERR_CLIENT_EXISTS = "CLIENT_EXISTS"
 
-fun Route.clientsRoutes(clientsRepository: ClientsRepository) {
-    val handlers = ClientsHandlers(clientsRepository)
+fun Route.clientsRoutes(
+    clientsRepository: ClientsRepository,
+    lookupService: ClientLookupService,
+) {
+    val handlers = ClientsHandlers(clientsRepository, lookupService)
 
     authenticate {
         route("/clients") {
             get { handlers.listar(call) }
             get("/default") { handlers.clientePorDefecto(call) }
+            get("/lookup") { handlers.buscarIdentificacion(call) }
             post { handlers.crear(call) }
             route("/{id}") {
                 get { handlers.detalle(call) }
@@ -44,6 +54,7 @@ fun Route.clientsRoutes(clientsRepository: ClientsRepository) {
  */
 internal class ClientsHandlers(
     private val clientsRepository: ClientsRepository,
+    private val lookupService: ClientLookupService,
 ) {
     suspend fun listar(call: ApplicationCall) =
         run {
@@ -152,15 +163,21 @@ internal class ClientsHandlers(
             call.respond(statement)
         }
 
+    suspend fun buscarIdentificacion(call: ApplicationCall) =
+        run {
+            val ctx = call.resolveCompanyRequestContext() ?: return@run
+            val identification = call.request.queryParameters["identification"].orEmpty()
+            val taxpayerTypeId = call.request.queryParameters["taxpayerTypeId"]?.toIntOrNull()
+            val companyDb = ctx.connectDatabase()
+            call.respond(lookupService.lookup(companyDb, ctx.countryCode, identification, taxpayerTypeId))
+        }
+
     suspend fun crear(call: ApplicationCall) =
         run {
             val ctx = call.resolveCompanyRequestContext() ?: return@run
 
             val request = call.receive<CreateClientRequest>()
-            if (request.name.isBlank()) {
-                call.respond(HttpStatusCode.BadRequest, mapOf("error" to "Name is required"))
-                return@run
-            }
+            if (call.respondIfInvalid(ClientRules.validate(request.toFiscalInput(ctx.countryCode)))) return@run
 
             val companyDb = ctx.connectDatabase()
 
@@ -172,22 +189,40 @@ internal class ClientsHandlers(
                 }
             }
 
+            val duplicate = clientsRepository.findByIdentification(companyDb, ctx.countryCode, request.identification)
+            if (duplicate != null) {
+                call.respond(
+                    HttpStatusCode.Conflict,
+                    mapOf(
+                        "error" to
+                            "Ya existe un cliente con la identificación ${duplicate.identification}: " +
+                            "${duplicate.code} ${duplicate.name}".trim(),
+                        "code" to ERR_CLIENT_EXISTS,
+                        "existingClientId" to duplicate.id,
+                    ),
+                )
+                return@run
+            }
+
             val client = clientsRepository.createClient(companyDb, ctx.countryCode, request)
             call.respond(HttpStatusCode.Created, client)
         }
 
     suspend fun actualizar(call: ApplicationCall) =
         run {
-            val database = resolveDatabase(call) ?: return@run
+            val ctx = call.resolveCompanyRequestContext() ?: return@run
             val id = call.requireClientId() ?: return@run
 
             val request = call.receive<CreateClientRequest>()
-            if (request.identification.isBlank() || request.name.isBlank()) {
-                call.respond(HttpStatusCode.BadRequest, mapOf("error" to "RUC and Name are required"))
+            val database = ctx.connectDatabase()
+            val existing = clientsRepository.getClientByIdOrCode(database, id)
+            if (existing == null) {
+                call.respond(HttpStatusCode.NotFound, mapOf("error" to "Client not found"))
                 return@run
             }
+            if (call.respondIfInvalid(ClientRules.validate(request.toFiscalInput(ctx.countryCode, existing)))) return@run
 
-            val client = clientsRepository.updateClient(database, id, request)
+            val client = clientsRepository.updateClient(database, id, request, ctx.countryCode)
             if (client == null) {
                 call.respond(HttpStatusCode.NotFound, mapOf("error" to "Client not found"))
                 return@run
@@ -195,6 +230,23 @@ internal class ClientsHandlers(
 
             call.respond(client)
         }
+
+    /**
+     * 400 con todos los mensajes en `error` (texto plano, compatible con los
+     * clientes que leen `Map<String, String>`) y los campos en `fields`.
+     */
+    private suspend fun ApplicationCall.respondIfInvalid(errors: List<ClientFieldError>): Boolean {
+        if (errors.isEmpty()) return false
+        respond(
+            HttpStatusCode.BadRequest,
+            mapOf(
+                "error" to errors.joinToString(". ") { it.message } + ".",
+                "code" to ERR_CLIENT_INVALID,
+                "fields" to errors.map { it.field }.distinct().joinToString(","),
+            ),
+        )
+        return true
+    }
 
     private suspend fun resolveDatabase(call: ApplicationCall): Database? =
         run {

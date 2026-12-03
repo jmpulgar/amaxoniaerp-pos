@@ -2,17 +2,22 @@ package com.amaxonia.pos.data.remote
 
 import com.amaxonia.pos.data.remote.dto.AddressLevelDto
 import com.amaxonia.pos.data.remote.dto.ClientDto
+import com.amaxonia.pos.data.remote.dto.ClientLookupDto
 import com.amaxonia.pos.data.remote.dto.ClientSucursalDto
 import com.amaxonia.pos.data.remote.dto.ClientTypeDto
 import com.amaxonia.pos.data.remote.dto.CountryDto
 import com.amaxonia.pos.data.remote.dto.CreateClientRequest
 import com.amaxonia.pos.data.remote.dto.PagedResponse
+import com.amaxonia.pos.domain.model.ClientAlreadyExistsException
+import com.amaxonia.pos.domain.model.ClientValidationException
 import io.ktor.client.call.body
 import io.ktor.client.request.get
 import io.ktor.client.request.post
 import io.ktor.client.request.put
 import io.ktor.client.request.setBody
 import io.ktor.client.request.url
+import io.ktor.client.statement.HttpResponse
+import io.ktor.http.HttpStatusCode
 import io.ktor.http.isSuccess
 
 /** Parámetros de consulta paginada y filtrado del directorio de clientes. */
@@ -68,12 +73,41 @@ suspend fun ApiService.createClient(
                 authHeaders(token)
                 setBody(request)
             }
-    if (!response.status.isSuccess()) {
-        val errorBody = runCatching { response.body<Map<String, String>>() }.getOrNull()
-        val errorMsg = errorBody?.get("error") ?: "Error al crear cliente: ${response.status.value}"
-        error(errorMsg)
-    }
+    if (!response.status.isSuccess()) throw response.toClientWriteException("crear")
     return response.body()
+}
+
+/** Busca una identificación en la empresa y, en Panamá, en la DGI (The Factory HKA). */
+suspend fun ApiService.lookupClient(
+    token: String,
+    identification: String,
+    taxpayerTypeId: Int?,
+): ClientLookupDto {
+    val response =
+        client.get("clients/lookup") {
+            authHeaders(token)
+            url {
+                parameters.append("identification", identification)
+                if (taxpayerTypeId != null) parameters.append("taxpayerTypeId", taxpayerTypeId.toString())
+            }
+        }
+    if (!response.status.isSuccess()) error("No se pudo buscar el cliente: ${response.status.value}")
+    return response.body()
+}
+
+/**
+ * 400 → [ClientValidationException] (mensaje del validador del backend);
+ * 409 → [ClientAlreadyExistsException] con el id del cliente existente.
+ */
+private suspend fun HttpResponse.toClientWriteException(action: String): Exception {
+    val errorBody = runCatching { body<Map<String, String>>() }.getOrNull().orEmpty()
+    val message = errorBody["error"]?.takeIf { it.isNotBlank() } ?: "Error al $action cliente: ${status.value}"
+    val existingId = errorBody["existingClientId"]
+    return when {
+        status == HttpStatusCode.Conflict && !existingId.isNullOrBlank() -> ClientAlreadyExistsException(message, existingId)
+        status == HttpStatusCode.BadRequest -> ClientValidationException(message)
+        else -> IllegalStateException(message)
+    }
 }
 
 suspend fun ApiService.getDefaultClient(
@@ -114,12 +148,16 @@ suspend fun ApiService.updateClient(
     token: String,
     id: String,
     request: CreateClientRequest,
-): ClientDto =
-    client
-        .put("clients/$id") {
-            authHeaders(token)
-            setBody(request)
-        }.body()
+): ClientDto {
+    val response =
+        client
+            .put("clients/$id") {
+                authHeaders(token)
+                setBody(request)
+            }
+    if (!response.status.isSuccess()) throw response.toClientWriteException("actualizar")
+    return response.body()
+}
 
 suspend fun ApiService.getCountries(
     token: String,

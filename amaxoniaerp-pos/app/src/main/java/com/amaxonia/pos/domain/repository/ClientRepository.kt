@@ -1,6 +1,8 @@
 package com.amaxonia.pos.domain.repository
 
 import com.amaxonia.pos.domain.model.Client
+import com.amaxonia.pos.domain.model.ClientLookupResult
+import com.amaxonia.pos.domain.model.TaxpayerType
 
 interface ClientRepository {
     suspend fun getAllClients(
@@ -39,10 +41,21 @@ interface ClientRepository {
 
     suspend fun saveClient(client: Client): Result<Unit>
 
-    suspend fun createQuickClient(
-        name: String,
+    /**
+     * Crea el cliente tal como lo capturó el operador y lo devuelve ya creado.
+     * Falla con [com.amaxonia.pos.domain.model.ClientValidationException] o
+     * [com.amaxonia.pos.domain.model.ClientAlreadyExistsException].
+     */
+    suspend fun createClient(
+        client: Client,
         sellerId: Int?,
-    ): Result<Client> = Result.failure(UnsupportedOperationException("createQuickClient not implemented"))
+    ): Result<Client> = Result.failure(UnsupportedOperationException("createClient not implemented"))
+
+    /** Busca la identificación en la empresa y, en Panamá, en la DGI. Requiere conexión. */
+    suspend fun lookupClient(
+        identification: String,
+        taxpayerType: TaxpayerType?,
+    ): Result<ClientLookupResult> = Result.failure(UnsupportedOperationException("lookupClient not implemented"))
 
     suspend fun deleteClient(id: String): Result<Unit>
 }

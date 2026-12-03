@@ -67,46 +67,6 @@ class ClientListViewModel(
         loadClients(reset = true)
     }
 
-    fun clearQuickClientError() {
-        _state.update { it.copy(quickClientError = null) }
-    }
-
-    fun createQuickClient(
-        name: String,
-        onSuccess: (Client) -> Unit,
-    ) {
-        val trimmed = name.trim()
-        if (trimmed.isBlank()) {
-            _state.update { it.copy(quickClientError = "El nombre es obligatorio") }
-            return
-        }
-        viewModelScope.launch {
-            _state.update { it.copy(isCreatingQuickClient = true, quickClientError = null) }
-            val seller = cartRepository?.currentSeller?.value
-            val sellerId = seller?.id
-            clientRepository.createQuickClient(trimmed, sellerId).fold(
-                onSuccess = { created ->
-                    _state.update { current ->
-                        current.copy(
-                            isCreatingQuickClient = false,
-                            quickClientError = null,
-                            clients = listOf(created) + current.clients.filterNot { it.id == created.id },
-                        )
-                    }
-                    onSuccess(created)
-                },
-                onFailure = { error ->
-                    _state.update {
-                        it.copy(
-                            isCreatingQuickClient = false,
-                            quickClientError = error.message ?: "Error al crear cliente",
-                        )
-                    }
-                },
-            )
-        }
-    }
-
     private fun loadClients(reset: Boolean) {
         viewModelScope.launch {
             _state.update {
