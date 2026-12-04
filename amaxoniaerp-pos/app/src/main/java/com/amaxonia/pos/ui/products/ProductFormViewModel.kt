@@ -156,7 +156,7 @@ class ProductFormViewModel(
                     _state.update { it.copy(lines = lines) }
                 },
                 onFailure = { exception ->
-                    _state.update { it.copy(error = exception.message ?: "Error al cargar lineas") }
+                    _state.update { it.copy(error = exception.message ?: "Error al cargar líneas") }
                 },
             )
         }

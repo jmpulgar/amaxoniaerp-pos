@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import com.amaxonia.pos.ui.common.ScreenMemoryCache
 import kotlinx.coroutines.launch
 
 data class PedidosState(
@@ -94,13 +95,16 @@ class PedidosViewModel(
     }
 
     private suspend fun fetch() {
-        mutableState.update { it.copy(isLoading = true, error = null) }
+        val search = mutableState.value.search.trim()
+        // Lo último cargado para esta búsqueda se muestra al instante; la red solo lo refresca.
+        val cached = ScreenMemoryCache.pedidos[search]
+        mutableState.update { it.copy(isLoading = true, error = null, pedidos = cached ?: it.pedidos) }
         pedidoRepository
-            .pendientes(
-                mutableState.value.search
-                    .trim()
-                    .ifBlank { null },
-            ).onSuccess { pedidos -> mutableState.update { it.copy(isLoading = false, pedidos = pedidos) } }
+            .pendientes(search.ifBlank { null })
+            .onSuccess { pedidos ->
+                ScreenMemoryCache.pedidos[search] = pedidos
+                mutableState.update { it.copy(isLoading = false, pedidos = pedidos) }
+            }
             .onFailure { error ->
                 mutableState.update {
                     it.copy(isLoading = false, error = error.message ?: "No se pudieron cargar los pedidos")

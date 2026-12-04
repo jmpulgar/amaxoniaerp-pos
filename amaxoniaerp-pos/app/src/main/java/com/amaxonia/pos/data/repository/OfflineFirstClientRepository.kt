@@ -301,7 +301,7 @@ class OfflineFirstClientRepository(
     }
 
     override suspend fun deleteClient(id: String): Result<Unit> =
-        Result.failure(UnsupportedOperationException("Eliminar clientes no esta implementado"))
+        Result.failure(UnsupportedOperationException("Eliminar clientes no está implementado"))
 
     private fun normalizeQuery(query: String): String {
         val normalized = query.trim()

@@ -31,4 +31,13 @@ data class ClientFormState(
     val isVenezuela: Boolean get() = countryCode.equals("VE", ignoreCase = true)
 
     fun errorFor(field: ClientField): String? = if (showFieldErrors) fieldErrors[field] else null
+
+    /**
+     * Error de formato para validar en vivo (al salir del campo): sólo si el
+     * campo tiene contenido, así un campo vacío no se marca antes de guardar.
+     */
+    fun formatErrorFor(
+        field: ClientField,
+        value: String,
+    ): String? = fieldErrors[field].takeIf { value.isNotBlank() }
 }

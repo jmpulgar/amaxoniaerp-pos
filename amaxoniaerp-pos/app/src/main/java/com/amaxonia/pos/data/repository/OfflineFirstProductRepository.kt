@@ -294,7 +294,7 @@ class OfflineFirstProductRepository(
     }
 
     override suspend fun deleteProduct(id: String): Result<Unit> =
-        Result.failure(UnsupportedOperationException("Eliminar productos no esta implementado"))
+        Result.failure(UnsupportedOperationException("Eliminar productos no está implementado"))
 
     private fun pageOffset(
         page: Int,

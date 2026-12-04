@@ -84,7 +84,7 @@ private fun ReportXButton(
         }
         Spacer(modifier = Modifier.width(8.dp))
         Text(
-            if (isPrinting) "Imprimiendo..." else "Reporte X",
+            if (isPrinting) "Imprimiendo…" else "Reporte X",
             fontWeight = FontWeight.Bold,
             fontSize = 14.sp,
         )
@@ -125,7 +125,7 @@ private fun ReportZButton(
         }
         Spacer(modifier = Modifier.width(8.dp))
         Text(
-            if (isPrinting) "Imprimiendo..." else "Reporte Z",
+            if (isPrinting) "Imprimiendo…" else "Reporte Z",
             fontWeight = FontWeight.Bold,
             fontSize = 14.sp,
         )

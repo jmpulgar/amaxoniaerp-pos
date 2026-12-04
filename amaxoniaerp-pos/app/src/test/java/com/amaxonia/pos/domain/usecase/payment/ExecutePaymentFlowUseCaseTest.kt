@@ -434,7 +434,7 @@ class ExecutePaymentFlowUseCaseTest {
                 listOf(
                     PreparationScenario(
                         FixtureOptions(isOnline = true, includeProduct = false),
-                        "No hay items en el carrito",
+                        "No hay artículos en el carrito",
                     ),
                     PreparationScenario(
                         FixtureOptions(isOnline = true, includeClient = false),
@@ -450,11 +450,11 @@ class ExecutePaymentFlowUseCaseTest {
                     ),
                     PreparationScenario(
                         FixtureOptions(isOnline = true, includeSequence = false),
-                        "La caja no esta abierta o no tiene secuencia activa",
+                        "La caja no está abierta o no tiene secuencia activa",
                     ),
                     PreparationScenario(
                         FixtureOptions(isOnline = true, productId = "manual-product"),
-                        "Hay items manuales/no sincronizados que no se pueden facturar aun",
+                        "Hay artículos manuales o sin sincronizar que aún no se pueden facturar",
                     ),
                     PreparationScenario(
                         FixtureOptions(isOnline = true, branches = multipleBranches),

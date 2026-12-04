@@ -429,7 +429,7 @@ private fun CreditNoteDetailTotalsCard(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    "Total Nota de Crédito",
+                    "Total de la nota de crédito",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface,

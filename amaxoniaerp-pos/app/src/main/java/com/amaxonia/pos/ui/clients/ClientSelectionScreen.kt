@@ -101,7 +101,7 @@ fun ClientSelectionScreen(
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
-        topBar = { ClientsTopBar(title = "Seleccionar Cliente", onBack = onBack) },
+        topBar = { ClientsTopBar(title = "Seleccionar cliente", onBack = onBack) },
         floatingActionButton = {
             if (state.canCreateClients) {
                 FloatingActionButton(
@@ -112,7 +112,7 @@ fun ClientSelectionScreen(
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary,
                 ) {
-                    Icon(Icons.Default.Add, contentDescription = "Nuevo Cliente")
+                    Icon(Icons.Default.Add, contentDescription = "Nuevo cliente")
                 }
             }
         },

@@ -204,7 +204,7 @@ private fun SuccessBackHandler(
     BackHandler(enabled = true) {
         scope.launch {
             snackbarHostState.showSnackbar(
-                message = "Usa Nueva orden para finalizar y limpiar el estado de venta",
+                message = "Usa «Nueva orden» para finalizar y limpiar el estado de venta",
             )
         }
     }

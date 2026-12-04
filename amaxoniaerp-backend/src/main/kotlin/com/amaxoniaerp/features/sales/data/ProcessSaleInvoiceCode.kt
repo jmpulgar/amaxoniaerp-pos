@@ -129,7 +129,7 @@ internal fun formatInvoiceCode(
     correlativo: Int,
 ): String {
     if (codigoCaja.isBlank()) {
-        throw InvalidSaleRequestException("codigo de caja inválido para construir cod_factura")
+        throw InvalidSaleRequestException("Código de caja inválido para construir cod_factura")
     }
     return "${codigoCaja.trim()}-${correlativo.toString().padStart(INVOICE_SEQUENCE_LENGTH, '0')}"
 }

@@ -383,7 +383,7 @@ private fun CuentaStickyBottomBar(
                                 Spacer(Modifier.width(8.dp))
                             }
                             Text(
-                                text = "Cobrar Cuenta Completa · ${formatMoney(total)}",
+                                text = "Cobrar cuenta completa · ${formatMoney(total)}",
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
                             )
@@ -438,7 +438,7 @@ private fun CuentaStickyBottomBar(
                             Text(
                                 text =
                                     if (state.itemsDivisionSeleccionadosCount > 0) {
-                                        "Crear División · ${formatMoney(state.totalDivisionSeleccionada)}"
+                                        "Crear división · ${formatMoney(state.totalDivisionSeleccionada)}"
                                     } else {
                                         "Selecciona productos para dividir"
                                     },

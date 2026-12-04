@@ -1,6 +1,11 @@
 package com.amaxonia.pos.ui.navigation
 
 import android.content.Context
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -66,6 +71,9 @@ import kotlinx.coroutines.launch
 
 private const val NAV_LOG_TAG = "AppNavigation"
 private const val COBRANZA_CLIENT_KEY = "cobranza_cliente"
+private const val NAV_ENTER_MS = 180
+private const val NAV_EXIT_MS = 120
+private const val NAV_SLIDE_DIVISOR = 12
 private const val COBRANZA_CLIENT_SEPARATOR = ''
 
 private fun decodeCobranzaCliente(encoded: String): CobranzaCliente? {
@@ -94,6 +102,16 @@ fun AppNavigation(startDestination: String) {
             navController = navController,
             startDestination = startDestination,
             modifier = Modifier.fillMaxSize(),
+            // El fundido por defecto de Navigation Compose dura 700 ms y hacía sentir lenta
+            // cada pantalla. Transición corta: fundido + leve desplazamiento.
+            enterTransition = {
+                fadeIn(tween(NAV_ENTER_MS)) + slideInHorizontally(tween(NAV_ENTER_MS)) { it / NAV_SLIDE_DIVISOR }
+            },
+            exitTransition = { fadeOut(tween(NAV_EXIT_MS)) },
+            popEnterTransition = { fadeIn(tween(NAV_ENTER_MS)) },
+            popExitTransition = {
+                fadeOut(tween(NAV_EXIT_MS)) + slideOutHorizontally(tween(NAV_ENTER_MS)) { it / NAV_SLIDE_DIVISOR }
+            },
         ) {
             welcomeDestination(navController)
             loginDestination(navController)
@@ -156,7 +174,7 @@ private fun ConnectivityEffect(
                 if (isOnline) {
                     if (isPanama) {
                         AppGraph.sync.enqueuePendingInvoices(context)
-                        "Conexión restaurada. Reenviando pendientes..."
+                        "Conexión restaurada. Reenviando pendientes…"
                     } else {
                         "Conexión restaurada."
                     }

@@ -132,7 +132,7 @@ fun ProductFilterModal(
                     }
                     Spacer(modifier = Modifier.width(10.dp))
                     Text(
-                        text = "Filtros del Catálogo",
+                        text = "Filtros del catálogo",
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface,
@@ -243,7 +243,7 @@ fun ProductFilterModal(
                 OutlinedTextField(
                     value = departmentSearchQuery,
                     onValueChange = { departmentSearchQuery = it },
-                    placeholder = { Text("Buscar departamento...", fontSize = 13.sp) },
+                    placeholder = { Text("Buscar departamento…", fontSize = 13.sp) },
                     leadingIcon = {
                         Icon(
                             Icons.Default.Search,
@@ -362,7 +362,7 @@ fun ProductFilterModal(
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = "Aplicar Filtros",
+                        text = "Aplicar filtros",
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
                     )

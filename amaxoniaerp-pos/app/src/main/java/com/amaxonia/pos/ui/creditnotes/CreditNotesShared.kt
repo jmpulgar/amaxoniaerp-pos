@@ -100,7 +100,7 @@ internal fun FiscalStatusChip(
             when (status) {
                 CreditNoteFiscalStatusDto.CONFIRMADA ->
                     FiscalBadgeVisuals(
-                        label = "Nota de Crédito Electrónica (NCE)",
+                        label = "Nota de crédito electrónica (NCE)",
                         icon = Icons.Default.CheckCircle,
                         container = if (isDark) Color(0xFF0C4A6E) else Color(0xFFE0F2FE),
                         content = if (isDark) Color(0xFF38BDF8) else Color(0xFF0284C7),

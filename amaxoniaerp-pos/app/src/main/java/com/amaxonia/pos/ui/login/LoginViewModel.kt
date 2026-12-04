@@ -81,7 +81,7 @@ class LoginViewModel(
 
 private fun LoginError.toUserMessage(): String =
     when (this) {
-        LoginError.MissingCredentials -> "El usuario y la contrasena son obligatorios"
+        LoginError.MissingCredentials -> "El usuario y la contraseña son obligatorios"
         LoginError.Unauthorized -> "Usuario o contraseña incorrectos"
         LoginError.Connectivity ->
             "No se pudo conectar al servidor. Compruebe que el backend esté en ejecución y la URL en ApiConfig."

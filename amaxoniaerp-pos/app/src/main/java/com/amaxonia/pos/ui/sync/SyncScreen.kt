@@ -54,7 +54,7 @@ fun SyncScreen(
             modifier = Modifier.padding(32.dp),
         ) {
             Text(
-                text = "Descargando catálogo...",
+                text = "Descargando catálogo…",
                 fontSize = 20.sp,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary,

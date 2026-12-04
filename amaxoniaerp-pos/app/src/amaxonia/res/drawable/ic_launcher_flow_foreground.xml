@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Ícono Flow POS: un ticket (punto de venta) con la figura central del logo de
+  Flow (cabeza + curva "U") en el degradado índigo → azul → lavanda.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:scaleX="0.76"
+        android:scaleY="0.76">
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M39,27H69A5,5 0,0 1,74 32V77L69,81L64,77L59,81L54,77L49,81L44,77L39,81L34,77V32A5,5 0,0 1,39 27Z" />
+        <path
+            android:pathData="M44,50V56A10,10 0,0 0,64 56V50"
+            android:strokeWidth="6"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round">
+            <aapt:attr name="android:strokeColor">
+                <gradient
+                    android:endX="67"
+                    android:endY="56"
+                    android:startX="41"
+                    android:startY="56"
+                    android:type="linear">
+                    <item android:color="#FF4F46E5" android:offset="0" />
+                    <item android:color="#FF2488FA" android:offset="0.5" />
+                    <item android:color="#FFA37EE3" android:offset="1" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <path
+            android:fillColor="#2488FA"
+            android:pathData="M54,40.5m-4.6,0a4.6,4.6 0,1 1,9.2 0a4.6,4.6 0,1 1,-9.2 0" />
+    </group>
+</vector>

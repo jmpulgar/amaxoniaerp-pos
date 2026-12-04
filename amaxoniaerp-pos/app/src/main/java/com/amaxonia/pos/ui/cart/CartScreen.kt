@@ -374,7 +374,7 @@ private fun CartBottomActions(
             Icon(Icons.Default.RestaurantMenu, null, modifier = Modifier.size(20.dp), tint = PosPalette.FixedWhite)
             Spacer(modifier = Modifier.width(8.dp))
             Text(
-                "Confirmar para Comanda",
+                "Confirmar para comanda",
                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
                 color = PosPalette.FixedWhite,
             )
@@ -382,19 +382,77 @@ private fun CartBottomActions(
             Icon(Icons.AutoMirrored.Filled.ArrowForward, null, modifier = Modifier.size(18.dp), tint = PosPalette.FixedWhite)
         }
     } else {
+        var pendingConfirm by remember { mutableStateOf<CartConfirmAction?>(null) }
+        pendingConfirm?.let { action ->
+            CartConfirmDialog(
+                action = action,
+                onConfirm = {
+                    pendingConfirm = null
+                    when (action) {
+                        CartConfirmAction.SAVE_SALE -> onSaveDraft()
+                        CartConfirmAction.CREATE_ORDER -> pedidoAction.onClick()
+                    }
+                },
+                onDismiss = { pendingConfirm = null },
+            )
+        }
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            SaveDraftButton(onClick = onSaveDraft)
+            SaveDraftButton(onClick = { pendingConfirm = CartConfirmAction.SAVE_SALE })
             if (pedidoAction.visible) {
-                SavePedidoButton(saving = pedidoAction.saving, onClick = pedidoAction.onClick)
+                SavePedidoButton(saving = pedidoAction.saving, onClick = { pendingConfirm = CartConfirmAction.CREATE_ORDER })
             }
             ObservacionButton(hasObservacion = hasObservacion, onClick = onObservacionClick)
             CheckoutButton(onClick = onCheckout, modifier = Modifier.weight(1f))
         }
     }
+}
+
+/** Acciones del carrito que se confirman antes de ejecutarse. */
+private enum class CartConfirmAction(
+    val title: String,
+    val message: String,
+    val confirmLabel: String,
+) {
+    SAVE_SALE(
+        title = "¿Deseas guardar la venta?",
+        message = "La venta quedará en Facturas pendientes para cobrarla después y el carrito se vaciará.",
+        confirmLabel = "Guardar venta",
+    ),
+    CREATE_ORDER(
+        title = "¿Deseas crear un pedido?",
+        message = "Se creará un pedido con los productos del carrito para facturarlo más adelante.",
+        confirmLabel = "Crear pedido",
+    ),
+}
+
+@Composable
+private fun CartConfirmDialog(
+    action: CartConfirmAction,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = {
+            Icon(
+                if (action == CartConfirmAction.SAVE_SALE) Icons.Default.Save else Icons.AutoMirrored.Filled.Assignment,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+            )
+        },
+        title = { Text(action.title, fontWeight = FontWeight.Bold) },
+        text = { Text(action.message, color = MaterialTheme.colorScheme.onSurfaceVariant) },
+        confirmButton = {
+            Button(onClick = onConfirm, shape = RoundedCornerShape(12.dp)) {
+                Text(action.confirmLabel, fontWeight = FontWeight.Bold)
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
+    )
 }
 
 /** Botón "Guardar como pedido" del carrito (oculto cuando el carrito ya factura un pedido). */
@@ -544,7 +602,7 @@ private fun CartObservacionDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
-                text = "Observación de la Venta",
+                text = "Observación de la venta",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
             )
@@ -563,7 +621,7 @@ private fun CartObservacionDialog(
                     modifier = Modifier.fillMaxWidth(),
                     minLines = 3,
                     maxLines = 5,
-                    placeholder = { Text("Escribe una observación...") },
+                    placeholder = { Text("Escribe una observación…") },
                     shape = RoundedCornerShape(12.dp),
                 )
             }

@@ -24,7 +24,7 @@ class HkaPaymentGateway(
                 "Configura una pasarela HKA en configuración de impresora"
             }
             check(configuration.commerceRif.isNotBlank()) {
-                "No se encontró RIF comercio desde parametros_generales.rif"
+                "No se encontró el RIF del comercio (parametros_generales.rif)"
             }
         }
 

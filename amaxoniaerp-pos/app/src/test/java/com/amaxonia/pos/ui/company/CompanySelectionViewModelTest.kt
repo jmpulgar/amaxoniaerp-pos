@@ -75,7 +75,7 @@ class CompanySelectionViewModelTest {
 
             advanceUntilIdle()
 
-            assertEquals("Id de empresa invalido", viewModel.state.value.error)
+            assertEquals("Id de empresa inválido", viewModel.state.value.error)
             assertEquals(0, auth.selectCalls)
         }
 

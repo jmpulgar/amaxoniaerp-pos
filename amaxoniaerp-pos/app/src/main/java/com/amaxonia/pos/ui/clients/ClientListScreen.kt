@@ -79,7 +79,7 @@ fun ClientListScreen(
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary,
                 ) {
-                    Icon(Icons.Default.Add, contentDescription = "Nuevo Cliente")
+                    Icon(Icons.Default.Add, contentDescription = "Nuevo cliente")
                 }
             }
         },

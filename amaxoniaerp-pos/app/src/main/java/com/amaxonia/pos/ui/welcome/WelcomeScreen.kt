@@ -524,7 +524,7 @@ private fun WelcomeContactSheet(
                     .padding(bottom = 48.dp),
         ) {
             Text(
-                text = "Solicitar Cuenta",
+                text = "Solicitar cuenta",
                 style =
                     MaterialTheme.typography.titleLarge.copy(
                         fontWeight = FontWeight.Bold,

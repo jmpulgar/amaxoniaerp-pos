@@ -168,7 +168,7 @@ private fun previewSourceInvoice(
 internal fun InvoicePickerLoadingPreview() =
     PosTheme {
         Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-            CreditNotesLoadingState(message = "Buscando facturas elegibles...")
+            CreditNotesLoadingState(message = "Buscando facturas elegibles…")
         }
     }
 
@@ -180,7 +180,7 @@ internal fun InvoicePickerEmptyPreview() =
             EmptyState(
                 icon = Icons.Default.Inventory2,
                 title = "No hay facturas elegibles",
-                subtitle = "No se encontraron facturas con saldo disponible para el periodo seleccionado (Hoy)",
+                subtitle = "No se encontraron facturas con saldo disponible para el período seleccionado (Hoy)",
             )
         }
     }

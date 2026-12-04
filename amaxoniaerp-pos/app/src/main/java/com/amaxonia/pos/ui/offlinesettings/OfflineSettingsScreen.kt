@@ -109,7 +109,7 @@ fun OfflineSettingsScreen(
             TopAppBar(
                 title = {
                     Text(
-                        text = "Ajustes de Visibilidad",
+                        text = "Ajustes de visibilidad",
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.primary,
                     )
@@ -156,7 +156,7 @@ fun OfflineSettingsScreen(
                                 strokeWidth = 2.5.dp,
                             )
                             Spacer(modifier = Modifier.width(12.dp))
-                            Text("Sincronizando catálogo...", fontWeight = FontWeight.Bold)
+                            Text("Sincronizando catálogo…", fontWeight = FontWeight.Bold)
                         } else {
                             Icon(
                                 imageVector = if (state.syncEnabled) Icons.Rounded.CloudSync else Icons.Rounded.Save,
@@ -164,7 +164,7 @@ fun OfflineSettingsScreen(
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = if (state.syncEnabled) "Guardar y Sincronizar" else "Guardar Ajustes de Visibilidad",
+                                text = if (state.syncEnabled) "Guardar y sincronizar" else "Guardar ajustes de visibilidad",
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 16.sp,
                             )
@@ -218,7 +218,7 @@ fun OfflineSettingsScreen(
             // Catálogo de Productos (SIEMPRE VISIBLE - define qué productos se muestran en el POS)
             ScopeCard(
                 icon = Icons.Rounded.Inventory2,
-                title = "Catálogo de Productos",
+                title = "Catálogo de productos",
                 subtitle = "Selecciona qué departamentos se mostrarán en el POS" +
                     if (state.syncEnabled) " y se descargarán para ventas sin red." else ".",
                 modeAll = state.productModeAll,
@@ -322,7 +322,7 @@ private fun MasterOfflineCard(
                     Spacer(modifier = Modifier.width(14.dp))
                     Column {
                         Text(
-                            text = "Modo Catálogo Offline",
+                            text = "Modo catálogo offline",
                             fontWeight = FontWeight.Bold,
                             style = MaterialTheme.typography.titleMedium,
                         )
@@ -367,7 +367,7 @@ private fun MasterOfflineCard(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "Offline Activo: configura abajo qué catálogos deseas almacenar.",
+                            text = "Offline activo: configura abajo qué catálogos deseas almacenar.",
                             style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight.Medium,
                             color = ConfirmedContent,
@@ -584,7 +584,7 @@ private fun ClientScopeCard(
                 Spacer(modifier = Modifier.width(12.dp))
                 Column {
                     Text(
-                        text = "Directorio de Clientes",
+                        text = "Directorio de clientes",
                         fontWeight = FontWeight.Bold,
                         style = MaterialTheme.typography.titleMedium,
                     )
@@ -776,7 +776,7 @@ private fun <T> ScopeItemsList(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
                     modifier = Modifier.fillMaxWidth(),
-                    placeholder = { Text("Buscar...", style = MaterialTheme.typography.bodySmall) },
+                    placeholder = { Text("Buscar…", style = MaterialTheme.typography.bodySmall) },
                     leadingIcon = {
                         Icon(Icons.Rounded.Search, contentDescription = "Buscar", modifier = Modifier.size(18.dp))
                     },

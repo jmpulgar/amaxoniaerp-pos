@@ -66,27 +66,27 @@ internal fun TheFactoryConfigCard(
     val isLoadingGateways by viewModel.isLoadingGateways.collectAsStateWithLifecycle()
     val progress = rememberTheFactoryProgressState()
 
-    ElevatedCard(
+    androidx.compose.material3.Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp),
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
     ) {
         Column(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .padding(20.dp),
+                    .padding(16.dp),
         ) {
             SettingsSectionHeader(
-                title = "Configuracion HKA POS",
+                title = "Configuración HKA POS",
                 subtitle =
                     "Guarda la IP y el puerto que usa la app fiscal de The Factory " +
                         "para evitar que quede en espera al abrir.",
                 bottomPadding = 16,
             )
             Text(
-                text = "Modelo operativo para cobro + impresion: HKA20",
+                text = "Modelo operativo para cobro e impresión: HKA20",
                 fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(bottom = 12.dp),
@@ -228,7 +228,7 @@ private fun TheFactoryConnectionFields(
 
     Spacer(modifier = Modifier.height(6.dp))
     Text(
-        text = "Opcional recomendado: si lo defines aqui, se usa para notas de credito fiscales.",
+        text = "Opcional recomendado: si lo defines aquí, se usa para las notas de crédito fiscales.",
         fontSize = 12.sp,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
@@ -301,7 +301,7 @@ private fun LoadGatewaysButton(
                 modifier = Modifier.size(16.dp),
             )
             Spacer(modifier = Modifier.width(8.dp))
-            Text("Consultando...")
+            Text("Consultando…")
         } else {
             Text("Consultar pasarelas disponibles")
         }
@@ -369,7 +369,7 @@ private fun SaveHkaConfigButton(
             )
             Spacer(modifier = Modifier.width(10.dp))
         }
-        Text(if (isSaving) "Guardando..." else "Guardar configuracion HKA")
+        Text(if (isSaving) "Guardando…" else "Guardar configuración HKA")
     }
 }
 
@@ -431,7 +431,7 @@ private fun TestConnectionButton(
                 modifier = Modifier.size(16.dp),
             )
             Spacer(modifier = Modifier.width(6.dp))
-            Text("Conexion", fontSize = 13.sp)
+            Text("Conexión", fontSize = 13.sp)
         }
     }
 }

@@ -126,7 +126,7 @@ fun CierreCajaScreen(
             TopAppBar(
                 title = {
                     Text(
-                        "Cierre de Caja",
+                        "Cierre de caja",
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.primary,
                     )
@@ -219,7 +219,7 @@ private fun LoadingContent() {
             CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
             Spacer(modifier = Modifier.height(16.dp))
             Text(
-                "Cargando resumen de caja...",
+                "Cargando resumen de caja…",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 fontSize = 14.sp,
             )
@@ -246,11 +246,11 @@ internal fun ReadyContent(
         Spacer(modifier = Modifier.height(8.dp))
         CajaHeaderCard(summary = summary)
         Spacer(modifier = Modifier.height(20.dp))
-        SectionTitle("Resumen de Ventas")
+        SectionTitle("Resumen de ventas")
         Spacer(modifier = Modifier.height(12.dp))
         VentasSummaryCard(summary = summary)
         Spacer(modifier = Modifier.height(20.dp))
-        SectionTitle("Desglose por Método de Pago")
+        SectionTitle("Desglose por método de pago")
         Spacer(modifier = Modifier.height(12.dp))
         PaymentBreakdownCard(summary = summary)
         Spacer(modifier = Modifier.height(20.dp))
@@ -340,7 +340,7 @@ private fun CajaHeaderStats(summary: CierreCajaSummary) {
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         MiniStat(
-            label = "Monto Apertura",
+            label = "Monto de apertura",
             value = formatMoney(summary.openAmount),
             color = PosPalette.FixedWhite,
             modifier = Modifier.weight(1f),
@@ -370,7 +370,7 @@ private fun VentasSummaryCard(summary: CierreCajaSummary) {
                         iconTint = MaterialTheme.colorScheme.primary,
                         valueColor = MaterialTheme.colorScheme.primary,
                     ),
-                label = "Total Ventas",
+                label = "Total de ventas",
                 value = formatMoney(summary.totalSales),
                 isBold = true,
             )
@@ -456,7 +456,7 @@ private fun ExpectedCloseCard(summary: CierreCajaSummary) {
                 )
                 Spacer(modifier = Modifier.width(12.dp))
                 Text(
-                    "Cierre Esperado",
+                    "Cierre esperado",
                     fontWeight = FontWeight.Bold,
                     fontSize = 16.sp,
                     color = MaterialTheme.colorScheme.onSurface,
@@ -512,7 +512,7 @@ private fun ConfirmCloseButton(
             )
             Spacer(modifier = Modifier.width(12.dp))
             Text(
-                "Cerrando Caja...",
+                "Cerrando caja…",
                 fontWeight = FontWeight.Bold,
                 fontSize = 16.sp,
             )
@@ -524,7 +524,7 @@ private fun ConfirmCloseButton(
             )
             Spacer(modifier = Modifier.width(12.dp))
             Text(
-                "Confirmar Cierre de Caja",
+                "Confirmar cierre de caja",
                 fontWeight = FontWeight.Bold,
                 fontSize = 16.sp,
             )
@@ -567,7 +567,7 @@ private fun SuccessContent(
         }
         Spacer(modifier = Modifier.height(24.dp))
         Text(
-            "Caja Cerrada Exitosamente",
+            "Caja cerrada exitosamente",
             fontWeight = FontWeight.Bold,
             fontSize = 24.sp,
             color = MaterialTheme.colorScheme.onSurface,
@@ -651,7 +651,7 @@ private fun ErrorContent(
                 Spacer(modifier = Modifier.height(20.dp))
                 if (hasSummary) {
                     TextButton(onClick = onRetryClose) {
-                        Text("Reintentar Cierre")
+                        Text("Reintentar cierre")
                     }
                 } else {
                     TextButton(onClick = onRetry) {

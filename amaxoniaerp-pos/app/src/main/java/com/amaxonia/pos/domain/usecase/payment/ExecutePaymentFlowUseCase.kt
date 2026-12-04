@@ -286,7 +286,7 @@ internal class CompletePaymentSaleUseCase(
                 sale = sale,
             )
         repositories.state.transaction.saveTransaction(transaction).exceptionOrNull()?.let { error ->
-            return operations.failure(error, "La factura quedo pendiente, pero no se pudo guardar la transaccion local")
+            return operations.failure(error, "La factura quedó pendiente, pero no se pudo guardar la transacción local")
         }
         val printResult = operations.printInvoice(input.countryCode, transaction, queued.id)
         return PaymentFlowResult.Success(
@@ -298,7 +298,7 @@ internal class CompletePaymentSaleUseCase(
                         PaymentCompletion(
                             invoiceCode = queued.localInvoiceNumber,
                             transactionId = queued.id,
-                            printMessage = printResult?.displayMessage ?: "Factura pendiente de envio",
+                            printMessage = printResult?.displayMessage ?: "Factura pendiente de envío",
                         ),
                 ),
             receiptPrintMessage = printResult?.displayMessage ?: "Factura guardada offline. Se reenviara al recuperar internet.",
@@ -407,7 +407,7 @@ internal class CompletePaymentSaleUseCase(
                 .saveTransaction(transaction)
                 .exceptionOrNull()
         return if (saveError != null) {
-            operations.failure(saveError, "La venta se proceso, pero no se pudo guardar la transaccion local")
+            operations.failure(saveError, "La venta se procesó, pero no se pudo guardar la transacción local")
         } else {
             val (result, outcome) =
                 finishOnlineSale(
@@ -505,7 +505,7 @@ internal class CompletePaymentSaleUseCase(
                         remoteInvoiceId = invoiceId,
                         fiscalNumber = fiscalNumber,
                         printerSerial = printerSerial,
-                        failureMessage = error.message ?: "Confirmacion fiscal fallida",
+                        failureMessage = error.message ?: "Confirmación fiscal fallida",
                     )
                 } else {
                     null

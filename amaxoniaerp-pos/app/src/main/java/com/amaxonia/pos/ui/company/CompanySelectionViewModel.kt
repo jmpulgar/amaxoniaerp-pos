@@ -1,5 +1,6 @@
 package com.amaxonia.pos.ui.company
 
+import com.amaxonia.pos.ui.common.ScreenMemoryCache
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.amaxonia.pos.domain.model.Company
@@ -60,12 +61,13 @@ class CompanySelectionViewModel(
             val companyId = company.id.toIntOrNull()
             if (companyId == null) {
                 _state.update {
-                    it.copy(isLoading = false, error = "Id de empresa invalido")
+                    it.copy(isLoading = false, error = "Id de empresa inválido")
                 }
                 return@launch
             }
             authRepository.selectCompany(companyId).fold(
                 onSuccess = {
+                    ScreenMemoryCache.clear()
                     _state.update { current -> current.copy(isLoading = false) }
                     onCompanySelected()
                 },

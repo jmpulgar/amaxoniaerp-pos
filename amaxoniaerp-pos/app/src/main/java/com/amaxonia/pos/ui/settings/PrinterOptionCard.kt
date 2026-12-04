@@ -1,5 +1,6 @@
 package com.amaxonia.pos.ui.settings
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,12 +14,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -41,36 +41,28 @@ internal fun PrinterOptionCard(
 ) {
     val icon = visual.icon
     val iconTint = visual.iconTint
-    ElevatedCard(
+    val primary = MaterialTheme.colorScheme.primary
+    Surface(
         onClick = onSelect,
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors =
-            CardDefaults.elevatedCardColors(
-                containerColor =
-                    if (isSelected) {
-                        MaterialTheme.colorScheme.primary.copy(
-                            alpha = 0.12f,
-                        )
-                    } else {
-                        MaterialTheme.colorScheme.surface
-                    },
-            ),
-        elevation =
-            CardDefaults.elevatedCardElevation(
-                defaultElevation = if (isSelected) 4.dp else 1.dp,
+        shape = RoundedCornerShape(14.dp),
+        color = if (isSelected) primary.copy(alpha = SELECTED_BG_ALPHA) else MaterialTheme.colorScheme.surface,
+        border =
+            BorderStroke(
+                width = if (isSelected) 1.5.dp else 1.dp,
+                color = if (isSelected) primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = BORDER_ALPHA),
             ),
     ) {
         Row(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .padding(16.dp),
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             PrinterOptionIcon(icon = icon, iconTint = iconTint)
 
-            Spacer(modifier = Modifier.width(16.dp))
+            Spacer(modifier = Modifier.width(12.dp))
 
             // Text content
             Column(modifier = Modifier.weight(1f)) {
@@ -129,7 +121,7 @@ private fun PrinterOptionIcon(
     Box(
         modifier =
             Modifier
-                .size(48.dp)
+                .size(42.dp)
                 .clip(RoundedCornerShape(12.dp))
                 .background(iconTint.copy(alpha = 0.1f)),
         contentAlignment = Alignment.Center,
@@ -138,7 +130,10 @@ private fun PrinterOptionIcon(
             icon,
             contentDescription = null,
             tint = iconTint,
-            modifier = Modifier.size(26.dp),
+            modifier = Modifier.size(22.dp),
         )
     }
 }
+
+private const val SELECTED_BG_ALPHA = 0.06f
+private const val BORDER_ALPHA = 0.8f

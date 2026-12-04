@@ -1,16 +1,14 @@
 package com.amaxonia.pos.ui.dashboard
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -22,22 +20,20 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.PointOfSale
+import androidx.compose.material.icons.filled.UnfoldMore
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
@@ -47,8 +43,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.amaxonia.pos.R
-import com.amaxonia.pos.ui.theme.PosExtraShapes
-import com.amaxonia.pos.ui.theme.PosPalette
 
 data class DrawerEntry(
     val icon: ImageVector,
@@ -62,21 +56,32 @@ data class DrawerSection(
     val items: List<DrawerEntry>,
 )
 
-/** Colores del sidebar tomados de la marca del flavor (Flow ERP: índigo, azul, lavanda). */
+/** Colores de marca del flavor (Flow ERP: índigo, azul, lavanda). */
 private data class DrawerPalette(
-    val base: Color,
+    val indigo: Color,
+    val blue: Color,
+    val lavender: Color,
+    /** Color de acento legible sobre la superficie: índigo en claro, lavanda en oscuro. */
     val accent: Color,
-    val highlight: Color,
 )
 
 @Composable
-private fun drawerPalette() =
-    DrawerPalette(
-        base = colorResource(R.color.brand_gradient_start),
-        accent = colorResource(R.color.brand_gradient_mid),
-        highlight = colorResource(R.color.brand_gradient_end),
+private fun drawerPalette(): DrawerPalette {
+    val indigo = colorResource(R.color.brand_gradient_start)
+    val lavender = colorResource(R.color.brand_gradient_end)
+    val isDarkSurface = MaterialTheme.colorScheme.surface.luminance() < DARK_SURFACE_LUMINANCE
+    return DrawerPalette(
+        indigo = indigo,
+        blue = colorResource(R.color.brand_gradient_mid),
+        lavender = lavender,
+        accent = if (isDarkSurface) lavender else indigo,
     )
+}
 
+/**
+ * Sidebar minimalista: superficie clara, logo a color, una línea fina con el
+ * degradado de la marca como firma y el ítem activo resaltado en índigo.
+ */
 @Composable
 fun PosDrawerContent(
     sucursalName: String,
@@ -87,173 +92,136 @@ fun PosDrawerContent(
 ) {
     val palette = drawerPalette()
     ModalDrawerSheet(
-        drawerContainerColor = palette.base,
-        drawerContentColor = PosPalette.FixedWhite,
-        modifier = Modifier.width(304.dp).fillMaxHeight(),
+        drawerContainerColor = MaterialTheme.colorScheme.surface,
+        drawerContentColor = MaterialTheme.colorScheme.onSurface,
+        drawerShape = RoundedCornerShape(topEnd = 24.dp, bottomEnd = 24.dp),
+        modifier = Modifier.width(300.dp).fillMaxHeight(),
     ) {
-        Box(modifier = Modifier.fillMaxSize()) {
-            // Un único resplandor suave de marca en la esquina superior; el resto es color sólido.
-            Canvas(modifier = Modifier.fillMaxWidth().height(260.dp)) {
-                drawCircle(
-                    brush =
-                        Brush.radialGradient(
-                            colors = listOf(palette.accent.copy(alpha = GLOW_ALPHA), Color.Transparent),
-                            center = Offset(size.width, 0f),
-                            radius = size.width * GLOW_RADIUS_FRACTION,
-                        ),
-                    radius = size.width * GLOW_RADIUS_FRACTION,
-                    center = Offset(size.width, 0f),
+        DrawerBrandHeader(palette = palette)
+        DrawerCajaCard(
+            sucursalName = sucursalName,
+            cajaName = cajaName,
+            palette = palette,
+            onClick = onChangeCaja,
+        )
+        Column(
+            modifier =
+                Modifier
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())
+                    .padding(bottom = 8.dp),
+        ) {
+            sections.forEach { section ->
+                Text(
+                    text = section.title,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = SECTION_ALPHA),
+                    modifier = Modifier.padding(start = 28.dp, top = 18.dp, bottom = 4.dp),
                 )
-            }
-            Column(modifier = Modifier.fillMaxSize()) {
-                DrawerHeader(
-                    sucursalName = sucursalName,
-                    cajaName = cajaName,
-                    palette = palette,
-                    onChangeCaja = onChangeCaja,
-                )
-                Column(
-                    modifier =
-                        Modifier
-                            .weight(1f)
-                            .verticalScroll(rememberScrollState())
-                            .padding(bottom = 8.dp),
-                ) {
-                    sections.forEach { section ->
-                        Text(
-                            text = section.title,
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = PosPalette.FixedWhite.copy(alpha = SECTION_ALPHA),
-                            modifier = Modifier.padding(start = 28.dp, top = 18.dp, bottom = 6.dp),
-                        )
-                        section.items.forEach { entry -> DrawerItem(entry = entry, palette = palette) }
-                    }
-                }
-                OutlinedButton(
-                    onClick = onLogout,
-                    shape = RoundedCornerShape(14.dp),
-                    border = BorderStroke(1.dp, PosPalette.FixedWhite.copy(alpha = OUTLINE_ALPHA)),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = PosPalette.FixedWhite),
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 20.dp, vertical = 16.dp)
-                            .height(48.dp),
-                ) {
-                    Icon(Icons.AutoMirrored.Filled.ExitToApp, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Cerrar sesión", fontWeight = FontWeight.SemiBold)
-                }
+                section.items.forEach { entry -> DrawerItem(entry = entry, palette = palette) }
             }
         }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = DIVIDER_ALPHA))
+        DrawerItem(
+            entry = DrawerEntry(Icons.AutoMirrored.Filled.ExitToApp, "Cerrar sesión", onClick = onLogout),
+            palette = palette,
+            modifier = Modifier.padding(vertical = 10.dp),
+        )
     }
 }
 
 @Composable
-private fun DrawerHeader(
-    sucursalName: String,
-    cajaName: String,
-    palette: DrawerPalette,
-    onChangeCaja: () -> Unit,
-) {
-    Column(modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 8.dp)) {
+private fun DrawerBrandHeader(palette: DrawerPalette) {
+    Column(modifier = Modifier.padding(start = 24.dp, end = 20.dp, top = 24.dp, bottom = 16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                modifier =
-                    Modifier
-                        .size(42.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(PosPalette.FixedWhite),
-                contentAlignment = Alignment.Center,
-            ) {
-                Image(
-                    painter = painterResource(id = R.drawable.brand_mark),
-                    contentDescription = stringResource(R.string.brand_logo_description),
-                    modifier = Modifier.size(32.dp),
-                )
-            }
-            Spacer(modifier = Modifier.width(12.dp))
+            Image(
+                painter = painterResource(id = R.drawable.brand_mark),
+                contentDescription = stringResource(R.string.brand_logo_description),
+                modifier = Modifier.size(34.dp),
+            )
+            Spacer(modifier = Modifier.width(10.dp))
             Text(
                 text = stringResource(R.string.brand_name),
-                fontSize = 19.sp,
-                fontWeight = FontWeight.Bold,
-                color = PosPalette.FixedWhite,
+                fontSize = 20.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = palette.accent,
+                maxLines = 1,
                 modifier = Modifier.weight(1f),
             )
-            Surface(shape = PosExtraShapes.Pill, color = palette.highlight) {
-                Text(
-                    "Pro+",
-                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
-                    color = PosPalette.FixedWhite,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                )
-            }
-        }
-        Spacer(modifier = Modifier.height(22.dp))
-        if (sucursalName.isNotBlank()) {
             Text(
-                text = sucursalName,
-                fontSize = 21.sp,
+                text = "POS",
+                fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
-                color = PosPalette.FixedWhite,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
+                color = palette.lavender,
+                modifier =
+                    Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(palette.lavender.copy(alpha = TAG_BG_ALPHA))
+                        .padding(horizontal = 7.dp, vertical = 2.dp),
             )
-            Spacer(modifier = Modifier.height(12.dp))
         }
-        Surface(
-            color = PosPalette.FixedWhite.copy(alpha = CARD_ALPHA),
-            border = BorderStroke(1.dp, PosPalette.FixedWhite.copy(alpha = CARD_BORDER_ALPHA)),
-            shape = RoundedCornerShape(14.dp),
+        Spacer(modifier = Modifier.height(16.dp))
+        // Firma de la marca: línea fina con el degradado índigo → azul → lavanda.
+        Box(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .clickable(onClick = onChangeCaja),
+                    .height(3.dp)
+                    .clip(CircleShape)
+                    .background(Brush.horizontalGradient(listOf(palette.indigo, palette.blue, palette.lavender))),
+        )
+    }
+}
+
+@Composable
+private fun DrawerCajaCard(
+    sucursalName: String,
+    cajaName: String,
+    palette: DrawerPalette,
+    onClick: () -> Unit,
+) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(14.dp),
+        color = palette.accent.copy(alpha = CARD_BG_ALPHA),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(
-                    modifier =
-                        Modifier
-                            .size(32.dp)
-                            .clip(CircleShape)
-                            .background(palette.accent),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        Icons.Rounded.PointOfSale,
-                        contentDescription = null,
-                        tint = PosPalette.FixedWhite,
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
-                Spacer(modifier = Modifier.width(10.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Caja activa",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = PosPalette.FixedWhite.copy(alpha = SECTION_ALPHA),
-                    )
-                    Text(
-                        text = cajaName.ifBlank { "Seleccionar caja" },
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = PosPalette.FixedWhite,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                Icon(
-                    Icons.Default.KeyboardArrowDown,
-                    contentDescription = "Cambiar caja",
-                    tint = PosPalette.FixedWhite.copy(alpha = ICON_ALPHA),
+            Box(
+                modifier =
+                    Modifier
+                        .size(8.dp)
+                        .clip(CircleShape)
+                        .background(if (cajaName.isBlank()) palette.lavender else STATUS_OPEN),
+            )
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                Text(
+                    text = sucursalName.ifBlank { "Sucursal" },
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = cajaName.ifBlank { "Seleccionar caja" },
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
+            Icon(
+                Icons.Default.UnfoldMore,
+                contentDescription = "Cambiar caja",
+                tint = palette.accent.copy(alpha = ICON_MUTED_ALPHA),
+                modifier = Modifier.size(20.dp),
+            )
         }
     }
 }
@@ -262,53 +230,54 @@ private fun DrawerHeader(
 private fun DrawerItem(
     entry: DrawerEntry,
     palette: DrawerPalette,
+    modifier: Modifier = Modifier,
 ) {
-    val shape = RoundedCornerShape(12.dp)
+    val selected = entry.isSelected
+    val contentColor = if (selected) palette.accent else MaterialTheme.colorScheme.onSurface
     Row(
         modifier =
-            Modifier
+            modifier
                 .fillMaxWidth()
                 .padding(horizontal = 12.dp, vertical = 1.dp)
-                .clip(shape)
-                .background(if (entry.isSelected) PosPalette.FixedWhite.copy(alpha = SELECTED_ALPHA) else Color.Transparent)
+                .clip(RoundedCornerShape(12.dp))
+                .background(if (selected) palette.accent.copy(alpha = SELECTED_ALPHA) else Color.Transparent)
                 .clickable(onClick = entry.onClick)
-                .padding(vertical = 11.dp),
+                .padding(horizontal = 14.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // Indicador lateral lavanda para la pantalla actual.
-        Box(
-            modifier =
-                Modifier
-                    .width(3.dp)
-                    .height(20.dp)
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(if (entry.isSelected) palette.highlight else Color.Transparent),
-        )
-        Spacer(modifier = Modifier.width(13.dp))
         Icon(
             entry.icon,
             contentDescription = null,
-            tint = if (entry.isSelected) palette.highlight else PosPalette.FixedWhite.copy(alpha = ICON_ALPHA),
+            tint = if (selected) palette.accent else MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.size(22.dp),
         )
         Spacer(modifier = Modifier.width(14.dp))
         Text(
             text = entry.label,
-            color = PosPalette.FixedWhite.copy(alpha = if (entry.isSelected) 1f else LABEL_ALPHA),
+            color = contentColor,
             fontSize = 15.sp,
-            fontWeight = if (entry.isSelected) FontWeight.Bold else FontWeight.Medium,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
         )
+        if (selected) {
+            Box(
+                modifier =
+                    Modifier
+                        .size(6.dp)
+                        .clip(CircleShape)
+                        .background(palette.lavender),
+            )
+        }
     }
 }
 
-private const val GLOW_ALPHA = 0.45f
-private const val GLOW_RADIUS_FRACTION = 0.95f
-private const val SECTION_ALPHA = 0.55f
-private const val OUTLINE_ALPHA = 0.3f
-private const val CARD_ALPHA = 0.08f
-private const val CARD_BORDER_ALPHA = 0.14f
-private const val ICON_ALPHA = 0.8f
-private const val LABEL_ALPHA = 0.92f
-private const val SELECTED_ALPHA = 0.12f
+private const val DARK_SURFACE_LUMINANCE = 0.5f
+private val STATUS_OPEN = Color(0xFF22C55E)
+private const val SECTION_ALPHA = 0.8f
+private const val DIVIDER_ALPHA = 0.6f
+private const val TAG_BG_ALPHA = 0.16f
+private const val CARD_BG_ALPHA = 0.06f
+private const val ICON_MUTED_ALPHA = 0.7f
+private const val SELECTED_ALPHA = 0.09f

@@ -92,7 +92,7 @@ fun CuentaModoSelector(
         // Tarjeta Modo 1: Cuenta Completa
         ModoDecisionCard(
             isSelected = modoSeleccionado == CuentaModo.COMPLETA,
-            title = "Cuenta Completa",
+            title = "Cuenta completa",
             subtitle = if (totalDisponibleProductos > 0) "$totalDisponibleProductos productos" else "Todo el consumo",
             icon = Icons.AutoMirrored.Filled.ReceiptLong,
             amount = totalCompleto,
@@ -103,7 +103,7 @@ fun CuentaModoSelector(
         // Tarjeta Modo 2: Dividir Cuenta
         ModoDecisionCard(
             isSelected = modoSeleccionado == CuentaModo.DIVIDIR,
-            title = "Dividir Cuenta",
+            title = "Dividir cuenta",
             subtitle = "Por persona o ítems",
             icon = Icons.Default.Splitscreen,
             badge = if (cuentasActivasCount > 0) "$cuentasActivasCount creadas" else null,
@@ -262,7 +262,7 @@ fun CuentaClienteBar(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Text(
-                    text = clientName ?: "Consumidor Final (Sin asignar)",
+                    text = clientName ?: "Consumidor final (sin asignar)",
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = if (clientName != null) FontWeight.Bold else FontWeight.Normal,
                     color = if (clientName != null) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -642,7 +642,7 @@ fun CuentaHistoricoBottomSheet(
                         modifier = Modifier.size(26.dp),
                     )
                     Text(
-                        text = "Historial de Cuentas",
+                        text = "Historial de cuentas",
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                     )
@@ -766,7 +766,7 @@ fun CuentaActivasBottomSheet(
                         modifier = Modifier.size(26.dp),
                     )
                     Text(
-                        text = "Cuentas por Cobrar",
+                        text = "Cuentas por cobrar",
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                     )
@@ -783,7 +783,7 @@ fun CuentaActivasBottomSheet(
                     title = "Cliente requerido",
                     message = "Asocia el cliente para poder cobrar estas cuentas.",
                     tone = PosVisualTone.Info,
-                    action = PosVisualAction(label = "Asignar Cliente", onClick = onSelectClient),
+                    action = PosVisualAction(label = "Asignar cliente", onClick = onSelectClient),
                 )
             }
 

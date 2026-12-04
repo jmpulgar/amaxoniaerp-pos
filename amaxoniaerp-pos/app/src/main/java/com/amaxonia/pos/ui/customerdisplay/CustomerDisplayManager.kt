@@ -122,7 +122,7 @@ class CustomerDisplayManager(
 
     fun setPaymentProcessing(isProcessing: Boolean, message: String? = null) {
         _isPaymentProcessing.value = isProcessing
-        _paymentProcessingMessage.value = if (isProcessing) message ?: "Validando cobro..." else null
+        _paymentProcessingMessage.value = if (isProcessing) message ?: "Validando cobro…" else null
     }
 
     fun findSecondaryDisplay(): Display? {

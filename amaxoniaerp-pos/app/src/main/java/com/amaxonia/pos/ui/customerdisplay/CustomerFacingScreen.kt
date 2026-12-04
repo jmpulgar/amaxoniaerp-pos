@@ -277,8 +277,8 @@ private fun CustomerProcessingPaymentView(
         }
     val stageSubtitle =
         statusMessage?.takeIf { it.isNotBlank() } ?: when {
-            elapsedSeconds < 4 -> "Validando pago, caja e inventario..."
-            elapsedSeconds < 10 -> "Enviando el documento al proveedor fiscal..."
+            elapsedSeconds < 4 -> "Validando pago, caja e inventario…"
+            elapsedSeconds < 10 -> "Enviando el documento al proveedor fiscal…"
             elapsedSeconds < 24 -> "TheFactory está procesando el CUFE y el QR..."
             else -> "La respuesta está tardando un poco más de lo normal, seguimos esperando."
         }
@@ -760,7 +760,7 @@ private fun CustomerSummaryCard(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(
-                text = "Resumen de Cuenta",
+                text = "Resumen de cuenta",
                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
             )
 

@@ -21,6 +21,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import com.amaxonia.pos.ui.common.HistorySnapshot
+import com.amaxonia.pos.ui.common.ScreenMemoryCache
 import java.io.File
 import java.time.LocalDate
 
@@ -127,13 +131,35 @@ class HistoryViewModel(
     }
 
     private suspend fun refresh(filter: InvoiceHistoryFilter) {
-        _state.update { it.copy(isLoading = true, error = null) }
+        // Lo último cargado con este filtro se pinta al instante; la red solo lo actualiza.
+        val cached = ScreenMemoryCache.history[filter]
+        _state.update {
+            if (cached != null) {
+                it.copy(
+                    isLoading = true,
+                    error = null,
+                    transactions = cached.transactions,
+                    totalTransactions = cached.total,
+                    summary = cached.summary,
+                )
+            } else {
+                it.copy(isLoading = true, error = null)
+            }
+        }
         val isNetworkOffline = networkMonitor?.isOnline() == false
-        transactionRepository.getTransactions(filter = filter, limit = PAGE_SIZE).fold(
+        // Lista y resumen en paralelo: antes iban uno detrás del otro.
+        val (pageResult, summaryResult) =
+            coroutineScope {
+                val page = async { transactionRepository.getTransactions(filter = filter, limit = PAGE_SIZE) }
+                val summary = async { transactionRepository.getSummary(filter) }
+                page.await() to summary.await()
+            }
+        pageResult.fold(
             onSuccess = { page ->
                 val isOffline = page.isOffline || isNetworkOffline
-                transactionRepository.getSummary(filter).fold(
+                summaryResult.fold(
                     onSuccess = { summary ->
+                        if (!isOffline) ScreenMemoryCache.history[filter] = HistorySnapshot(page.transactions, page.total, summary)
                         _state.update {
                             it.copy(
                                 isLoading = false,

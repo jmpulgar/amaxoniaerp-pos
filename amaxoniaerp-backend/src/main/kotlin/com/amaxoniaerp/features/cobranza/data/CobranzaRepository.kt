@@ -110,17 +110,30 @@ class CobranzaRepository {
                 if ("numerodocumentofiscal" in tx.columnsOf("factura")) "f.numeroDocumentoFiscal" else "''"
             tx
                 .execQuery(
+                    // Mismo criterio que `COALESCE(f.id_cliente, c.id_cliente) = ?`, partido en dos
+                    // ramas que sí usan los índices por cliente (factura.id_cliente y
+                    // caja_nueva.id_cliente); con COALESCE MySQL recorría toda caja_nueva y en
+                    // empresas grandes la consulta llegaba al timeout del POS.
                     """
-                    SELECT c.caja_id, c.id_factura, c.monto, c.fecha, f.cod_factura, c.comprobante_numero,
-                           $fiscalColumn AS numero_fiscal, f.fecha_vencimiento,
-                           ($SALDO_EXPR) AS saldo
-                    FROM caja_nueva c
-                    LEFT JOIN factura f ON f.id_factura = c.id_factura
-                    WHERE c.status = 'Pendiente' AND c.comprobante = 'FACT'
-                      AND COALESCE(f.id_cliente, c.id_cliente) = ?
-                    ORDER BY c.fecha, c.fecha_creacion
+                    SELECT * FROM (
+                        SELECT c.caja_id, c.id_factura, c.monto, c.fecha, c.fecha_creacion, f.cod_factura,
+                               c.comprobante_numero, $fiscalColumn AS numero_fiscal, f.fecha_vencimiento,
+                               ($SALDO_EXPR) AS saldo
+                        FROM factura f
+                        JOIN caja_nueva c ON c.id_factura = f.id_factura
+                        WHERE f.id_cliente = ? AND c.status = 'Pendiente' AND c.comprobante = 'FACT'
+                        UNION ALL
+                        SELECT c.caja_id, c.id_factura, c.monto, c.fecha, c.fecha_creacion, f.cod_factura,
+                               c.comprobante_numero, $fiscalColumn AS numero_fiscal, f.fecha_vencimiento,
+                               ($SALDO_EXPR) AS saldo
+                        FROM caja_nueva c
+                        LEFT JOIN factura f ON f.id_factura = c.id_factura
+                        WHERE c.id_cliente = ? AND c.status = 'Pendiente' AND c.comprobante = 'FACT'
+                          AND f.id_cliente IS NULL
+                    ) pendientes
+                    ORDER BY fecha, fecha_creacion
                     """.trimIndent(),
-                    listOf(idCliente),
+                    listOf(idCliente, idCliente),
                 ) { rs ->
                     CobranzaPendingInvoice(
                         idFactura = rs.getString("id_factura").orEmpty(),

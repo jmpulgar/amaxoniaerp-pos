@@ -37,7 +37,7 @@ class CashClosePrintingService(
         val label = type.name
         return result.fold(
             onSuccess = { CashClosePrintOutcome.Message("Reporte $label impreso correctamente") },
-            onFailure = { error -> CashClosePrintOutcome.Message("Error Reporte $label: ${error.message}") },
+            onFailure = { error -> CashClosePrintOutcome.Message("Error en el reporte $label: ${error.message}") },
         )
     }
 

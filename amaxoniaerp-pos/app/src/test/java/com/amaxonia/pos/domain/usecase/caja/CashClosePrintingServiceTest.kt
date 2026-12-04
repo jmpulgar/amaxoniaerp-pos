@@ -28,7 +28,7 @@ class CashClosePrintingServiceTest {
             val service = service(FixedPrinterRepository(Result.success(Unit), Result.failure(IllegalStateException("paper"))))
 
             assertEquals(CashClosePrintOutcome.Message("Reporte X impreso correctamente"), service.printReport(FiscalReportType.X))
-            assertEquals(CashClosePrintOutcome.Message("Error Reporte Z: paper"), service.printReport(FiscalReportType.Z))
+            assertEquals(CashClosePrintOutcome.Message("Error en el reporte Z: paper"), service.printReport(FiscalReportType.Z))
         }
 
     @Test

@@ -93,7 +93,7 @@ class ApiTransactionRepository(
                 }
             }
 
-            error("Transaccion no encontrada: $id")
+            error("Transacción no encontrada: $id")
         }
 
     override suspend fun getTransactions(

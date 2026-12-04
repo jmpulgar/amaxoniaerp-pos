@@ -62,7 +62,7 @@ private fun updateStockForItem(
         updated == 1 -> Unit
         shouldValidateStock -> {
             throw InsufficientStockException(
-                "No se pudo descontar stock para item=${item.idItem}, almacen=${item.itemAlmacen}",
+                "No se pudo descontar stock para item=${item.idItem}, almacén=${item.itemAlmacen}",
             )
         }
 

@@ -41,7 +41,7 @@ class DashboardCartCoordinatorTest {
 
             val item = cart.cartItems.value.single()
             assertEquals("manual_1234", item.product.id)
-            assertEquals("Entrada Manual", item.product.description)
+            assertEquals("Entrada manual", item.product.description)
             assertEquals(1.2, item.unitPriceWithTax, 0.0)
             assertTrue(item.product.isExempt)
             assertEquals("", state.value.manualEntryValue)

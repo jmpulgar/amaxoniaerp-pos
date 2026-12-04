@@ -87,7 +87,7 @@ fun ManualEntryContent(
 @Composable
 private fun ManualEntryTitle(modifier: Modifier = Modifier) {
     Text(
-        text = "Ingreso Manual",
+        text = "Ingreso manual",
         style =
             TextStyle(
                 fontSize = 20.sp,

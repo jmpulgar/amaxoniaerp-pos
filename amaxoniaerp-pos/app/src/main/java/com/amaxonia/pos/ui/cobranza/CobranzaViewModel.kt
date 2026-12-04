@@ -20,6 +20,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import com.amaxonia.pos.ui.common.CobranzaSnapshot
+import com.amaxonia.pos.ui.common.ScreenMemoryCache
 import kotlinx.coroutines.launch
 import java.util.UUID
 
@@ -177,10 +179,24 @@ class CobranzaViewModel(
 
     private fun loadInvoices(cliente: CobranzaCliente) {
         viewModelScope.launch {
-            mutableState.update { it.copy(isLoadingInvoices = true, error = null) }
+            // Si ya se consultó este cliente, sus facturas aparecen al instante y se refrescan por detrás.
+            val cached = ScreenMemoryCache.cobranza[cliente.id]
+            mutableState.update { state ->
+                if (cached != null && state.invoices.isEmpty()) {
+                    state.copy(
+                        isLoadingInvoices = true,
+                        error = null,
+                        invoices = cached.invoices,
+                        totalPendiente = cached.totalPendiente,
+                    )
+                } else {
+                    state.copy(isLoadingInvoices = true, error = null)
+                }
+            }
             cobranzaRepository
                 .pendientes(cliente.id)
                 .onSuccess { response ->
+                    ScreenMemoryCache.cobranza[cliente.id] = CobranzaSnapshot(response.data, response.totalPendiente)
                     mutableState.update { state ->
                         val ids = response.data.map { it.idFactura }.toSet()
                         state.copy(

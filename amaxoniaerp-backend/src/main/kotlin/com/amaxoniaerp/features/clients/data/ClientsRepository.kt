@@ -46,6 +46,9 @@ private const val DEFAULT_FOREIGN_AUTH_TYPE = "01"
 private const val DEFAULT_DV = "00"
 private const val DEFAULT_PRICE_TYPE = 2
 
+/** `clientes.paisExtranjero` es NOT NULL en el ERP: 0 = sin país extranjero (lo que guarda el ERP). */
+private const val NO_FOREIGN_COUNTRY = 0
+
 private fun String.fallback(
     existing: String?,
     default: String = "",
@@ -218,7 +221,8 @@ class ClientsRepository : ClientLookupStore {
                 it[direccionNivel2] = request.addressLevel2.trim()
                 it[direccionNivel3] = request.addressLevel3.trim()
                 it[tipoIdentificacionExtranjera] = request.foreignAuthTypeId.takeIf { !it.isNullOrBlank() } ?: DEFAULT_FOREIGN_AUTH_TYPE
-                it[paisExtranjero] = if (isForeign) request.foreignCountryId?.takeIf { id -> id > 0 } else null
+                it[paisExtranjero] =
+                    request.foreignCountryId?.takeIf { id -> isForeign && id > 0 } ?: NO_FOREIGN_COUNTRY
                 it[telefonos] = effective.phone
                 it[email] = request.email.trim()
                 it[estado] = if (request.status) "A" else "I"
@@ -365,9 +369,9 @@ class ClientsRepository : ClientLookupStore {
                 ?: existing[ClientsTable.tipoIdentificacionExtranjera] ?: DEFAULT_FOREIGN_AUTH_TYPE
         stmt[ClientsTable.paisExtranjero] =
             if (clientType == ClientRules.EXTRANJERO) {
-                request.foreignCountryId?.takeIf { it > 0 } ?: existing[ClientsTable.paisExtranjero]
+                request.foreignCountryId?.takeIf { it > 0 } ?: existing[ClientsTable.paisExtranjero] ?: NO_FOREIGN_COUNTRY
             } else {
-                null
+                NO_FOREIGN_COUNTRY
             }
         stmt[ClientsTable.telefonos] =
             ClientRules.normalizePhone(countryCode, request.phone).fallback(existing[ClientsTable.telefonos])

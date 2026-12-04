@@ -59,9 +59,9 @@ sealed class PaymentValidationFailure(
 
     data object InsufficientAmount : PaymentValidationFailure("El monto recibido no cubre el total")
 
-    data object MissingPaymentMethod : PaymentValidationFailure("Debes indicar al menos una forma de pago valida")
+    data object MissingPaymentMethod : PaymentValidationFailure("Debes indicar al menos una forma de pago válida")
 
-    data object EmptyCart : PaymentValidationFailure("No hay items en el carrito")
+    data object EmptyCart : PaymentValidationFailure("No hay artículos en el carrito")
 
     data object MissingClient : PaymentValidationFailure("Debes seleccionar un cliente")
 
@@ -69,8 +69,8 @@ sealed class PaymentValidationFailure(
 
     data object MissingClientBranch : PaymentValidationFailure("Debes seleccionar la sucursal del cliente")
 
-    data object MissingCajaSequence : PaymentValidationFailure("La caja no esta abierta o no tiene secuencia activa")
+    data object MissingCajaSequence : PaymentValidationFailure("La caja no está abierta o no tiene secuencia activa")
 
     data object UnsynchronizedItems :
-        PaymentValidationFailure("Hay items manuales/no sincronizados que no se pueden facturar aun")
+        PaymentValidationFailure("Hay artículos manuales o sin sincronizar que aún no se pueden facturar")
 }

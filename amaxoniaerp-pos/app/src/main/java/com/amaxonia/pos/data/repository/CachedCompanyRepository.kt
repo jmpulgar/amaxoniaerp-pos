@@ -14,7 +14,7 @@ class CachedCompanyRepository(
     override suspend fun getAllCompanies(): Result<List<Company>> {
         val snapshot =
             localStore.readAuthSnapshot()
-                ?: return Result.failure(IllegalStateException("No hay sesion iniciada"))
+                ?: return Result.failure(IllegalStateException("No hay sesión iniciada"))
         val companies = snapshot.companies.map { Company(it.id.toString(), it.name, it.rif.orEmpty(), "") }
         val isOffline = snapshot.token.startsWith("offline_session_") || networkMonitor?.isOnline() == false
         if (isOffline) {
@@ -33,7 +33,7 @@ class CachedCompanyRepository(
     override suspend fun getCompanyById(id: String): Result<Company> {
         val snapshot =
             localStore.readAuthSnapshot()
-                ?: return Result.failure(IllegalStateException("No hay sesion iniciada"))
+                ?: return Result.failure(IllegalStateException("No hay sesión iniciada"))
         return snapshot.companies
             .firstOrNull { it.id.toString() == id }
             ?.let { Result.success(Company(it.id.toString(), it.name, it.rif.orEmpty(), "")) }

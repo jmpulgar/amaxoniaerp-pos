@@ -200,7 +200,7 @@ class CierreCajaViewModelTest {
             vm.printReportZ()
             advanceUntilIdle()
 
-            assertEquals("Error Reporte Z: sin papel", vm.reportMessage.value)
+            assertEquals("Error en el reporte Z: sin papel", vm.reportMessage.value)
             assertFalse(vm.isPrintingReportZ.value)
         }
 

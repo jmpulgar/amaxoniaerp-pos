@@ -1502,8 +1502,8 @@ private fun ProcessingPaymentOverlay(
         }
     val stageSubtitle =
         statusMessage?.takeIf { it.isNotBlank() } ?: when {
-            elapsedSeconds < 4 -> "Validando pago, caja e inventario..."
-            elapsedSeconds < 10 -> "Enviando el documento al proveedor fiscal..."
+            elapsedSeconds < 4 -> "Validando pago, caja e inventario…"
+            elapsedSeconds < 10 -> "Enviando el documento al proveedor fiscal…"
             elapsedSeconds < 24 -> "TheFactory está procesando el CUFE y el QR..."
             else -> "La respuesta está tardando un poco más de lo normal, seguimos esperando."
         }

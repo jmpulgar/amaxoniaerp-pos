@@ -310,7 +310,7 @@ private class DashboardProductActionHandler(
         state: MutableStateFlow<DashboardState>,
     ) {
         if (action.quantity < 1) {
-            state.update { it.copy(promotionMessage = "La cantidad minima es 1") }
+            state.update { it.copy(promotionMessage = "La cantidad mínima es 1") }
             return
         }
         state.update { it.copy(quantityPickerProduct = null) }
@@ -413,7 +413,7 @@ private class DashboardManualEntryHandler(
             val product =
                 DashboardProduct(
                     id = "manual_${clock.now().toEpochMilli()}",
-                    name = "Entrada Manual",
+                    name = "Entrada manual",
                     price = value,
                     taxRate = 0.0,
                     isExempt = true,

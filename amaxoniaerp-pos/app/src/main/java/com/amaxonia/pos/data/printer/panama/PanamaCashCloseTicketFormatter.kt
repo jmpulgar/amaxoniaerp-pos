@@ -78,7 +78,7 @@ class PanamaCashCloseTicketFormatter : CashCloseTicketFormatter {
     private fun MutableList<TicketElement>.addInventory(payload: CashCloseTicketPayload) {
         addSectionTitle("INVENTARIO / PRODUCTOS")
         if (payload.inventoryLines.isEmpty()) {
-            add(TicketElement.Text("Sin productos vendidos en el periodo", TicketAlign.LEFT))
+            add(TicketElement.Text("Sin productos vendidos en el período", TicketAlign.LEFT))
         } else {
             payload.inventoryLines.forEach { line ->
                 val productLabel = "${line.productCode} - ${line.productName}".take(TICKET_LINE_WIDTH)

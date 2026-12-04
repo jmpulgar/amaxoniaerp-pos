@@ -6,7 +6,7 @@ enum class NoPrinterPdfFormat {
 
     val displayName: String
         get() = when (this) {
-            FACTURA_CARTA -> "Factura Digital (Carta)"
-            TICKET_TERMICO -> "Ticket Térmico (PDF)"
+            FACTURA_CARTA -> "Factura digital (carta)"
+            TICKET_TERMICO -> "Ticket térmico (PDF)"
         }
 }

@@ -235,9 +235,9 @@ class TheFactoryPrinterImpl(
     private fun encryptCommand(command: String): ByteArray {
         val response = cryptography.encryptString(command)
         if (response.isError) {
-            error(response.message ?: "No se pudo encriptar el comando para impresion")
+            error(response.message ?: "No se pudo encriptar el comando para impresión")
         }
-        return response.bytes ?: error("Respuesta de cifrado invalida")
+        return response.bytes ?: error("Respuesta de cifrado inválida")
     }
 
     private fun sendTcpCommand(
@@ -334,7 +334,7 @@ class TheFactoryPrinterImpl(
             error("Configura la IP y el puerto de The Factory HKA antes de imprimir")
         }
         if (settings.port.toIntOrNull() == null) {
-            error("El puerto configurado para The Factory HKA no es valido")
+            error("El puerto configurado para The Factory HKA no es válido")
         }
     }
 

@@ -148,7 +148,7 @@ object ClientRules {
         }
         val phone = client.phone.trim()
         if (phone.isNotEmpty() && !PA_PHONE_PATTERN.matches(phone)) {
-            errors[ClientField.PHONE] = "Formato 9999-9999"
+            errors[ClientField.PHONE] = "Usa el formato 6000-0000"
         }
     }
 
@@ -218,7 +218,7 @@ object ClientRules {
         }
         val email = client.email.trim()
         if (email.isNotEmpty() && (email.length > EMAIL_MAX || !EMAIL_PATTERN.matches(email))) {
-            errors[ClientField.EMAIL] = "Correo no válido"
+            errors[ClientField.EMAIL] = "Correo no válido (ej. nombre@correo.com)"
         }
     }
 }

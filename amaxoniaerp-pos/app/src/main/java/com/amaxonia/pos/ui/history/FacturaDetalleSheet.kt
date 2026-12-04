@@ -161,7 +161,7 @@ private fun FacturaDetalleActions(
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = "Sincronizar Venta con Servidor",
+                        text = "Sincronizar venta con el servidor",
                         fontSize = 13.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -197,7 +197,7 @@ private fun FacturaDetalleActions(
                         Spacer(modifier = Modifier.width(6.dp))
                     }
                     Text(
-                        text = if (isReprinting) "Imprimiendo..." else "Reimprimir",
+                        text = if (isReprinting) "Imprimiendo…" else "Reimprimir",
                         fontSize = 13.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -226,7 +226,7 @@ private fun FacturaDetalleActions(
                         Spacer(modifier = Modifier.width(6.dp))
                     }
                     Text(
-                        text = if (isDownloadingPdf) "Descargando..." else "Ver PDF",
+                        text = if (isDownloadingPdf) "Descargando…" else "Ver PDF",
                         fontSize = 13.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -290,7 +290,7 @@ private fun FacturaDetalleResendButton(
             Spacer(modifier = Modifier.width(8.dp))
         }
         Text(
-            text = if (isResending) "Reenviando..." else "Reenviar Factura Electrónica",
+            text = if (isResending) "Reenviando…" else "Reenviar factura electrónica",
             fontSize = 14.sp,
         )
     }
@@ -449,7 +449,7 @@ private fun DetalleItemsLoading() {
             )
             Spacer(modifier = Modifier.height(10.dp))
             Text(
-                "Cargando productos...",
+                "Cargando productos…",
                 fontSize = 13.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

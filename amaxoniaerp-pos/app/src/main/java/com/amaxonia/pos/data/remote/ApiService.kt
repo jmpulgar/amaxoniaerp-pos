@@ -44,7 +44,7 @@ class ApiService(
             }
         if (!response.status.isSuccess()) {
             if (response.status.value == HTTP_UNAUTHORIZED) {
-                throw UnauthorizedException("Usuario o contrasena incorrectos")
+                throw UnauthorizedException("Usuario o contraseña incorrectos")
             }
             val message =
                 runCatching {
@@ -54,7 +54,7 @@ class ApiService(
                             response.bodyAsText(),
                         ).error
                 }.getOrNull()
-            error(message ?: "No se pudo iniciar sesion")
+            error(message ?: "No se pudo iniciar sesión")
         }
         return response.body()
     }

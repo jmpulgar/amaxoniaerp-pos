@@ -30,7 +30,7 @@ internal object GatewayCurrencyConversion {
     ): Double {
         if (amount < 0.0) error("El monto del cobro no puede ser negativo")
         if (!isMultiCurrency) return amount
-        if (exchangeRate <= 0.0) error("No se encontro una tasa valida para enviar el cobro a la pasarela")
+        if (exchangeRate <= 0.0) error("No se encontró una tasa válida para enviar el cobro a la pasarela")
         val amountBd = amount.toBigDecimal()
         val rateBd = exchangeRate.toBigDecimal()
         return amountBd

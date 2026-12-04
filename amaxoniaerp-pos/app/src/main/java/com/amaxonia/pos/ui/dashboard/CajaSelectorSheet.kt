@@ -121,7 +121,7 @@ private fun CajaSelectorHeader(onReload: () -> Unit) {
     ) {
         Column {
             Text(
-                text = "Seleccionar Caja",
+                text = "Seleccionar caja",
                 fontSize = 22.sp,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface,

@@ -77,7 +77,7 @@ class AuthRepositoryImpl(
     override suspend fun selectCompany(companyId: Int): Result<CompanySession> {
         val authSnapshot =
             localStore.readAuthSnapshot()
-                ?: return Result.failure(IllegalStateException("No hay sesion iniciada"))
+                ?: return Result.failure(IllegalStateException("No hay sesión iniciada"))
         return runCatching {
             val response =
                 apiService.selectCompany(

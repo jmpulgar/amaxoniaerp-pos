@@ -96,7 +96,7 @@ internal fun OrderSavedDialog(
     message: String,
     onDismiss: () -> Unit,
     onAccept: () -> Unit,
-    title: String = "Borrador Guardado",
+    title: String = "Venta guardada",
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -201,7 +201,7 @@ internal fun CartOrderSavedOverlay(
     state.orderSuccessMessage?.let { successMessage ->
         OrderSavedDialog(
             message = successMessage,
-            title = if (successMessage.startsWith("Pedido")) "Pedido Guardado" else "Borrador Guardado",
+            title = if (successMessage.startsWith("Pedido")) "Pedido guardado" else "Venta guardada",
             onDismiss = { viewModel.onAction(CartUiAction.ClearMessage) },
             onAccept = {
                 viewModel.onAction(CartUiAction.ClearMessage)
@@ -349,7 +349,7 @@ internal fun CartScreenContent(
                     Spacer(modifier = Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Modo Comanda: ${state.selectedTable?.mesa?.displayName ?: "Mesa"}",
+                            text = "Modo comanda: ${state.selectedTable?.mesa?.displayName ?: "Mesa"}",
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onPrimaryContainer,

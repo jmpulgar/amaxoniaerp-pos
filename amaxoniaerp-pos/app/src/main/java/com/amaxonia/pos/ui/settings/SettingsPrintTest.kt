@@ -63,7 +63,7 @@ internal fun CurrentPrinterRow(selectedPrinterType: PrinterType) {
         Spacer(modifier = Modifier.width(16.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = "Impresora Actual",
+                text = "Impresora actual",
                 fontSize = 13.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -139,7 +139,7 @@ internal fun TestPrintButton(
             )
             Spacer(modifier = Modifier.width(12.dp))
             Text(
-                "Enviando prueba...",
+                "Enviando prueba…",
                 fontWeight = FontWeight.Bold,
                 fontSize = 15.sp,
             )
@@ -151,7 +151,7 @@ internal fun TestPrintButton(
             )
             Spacer(modifier = Modifier.width(12.dp))
             Text(
-                "Probar Impresion",
+                "Probar impresión",
                 fontWeight = FontWeight.Bold,
                 fontSize = 15.sp,
             )
@@ -193,7 +193,7 @@ private suspend fun printTicketTestReceipt(
     val result = ticketPrinter?.printText(brandPrintTestMessage)
     if (result is PrintResult.Success) {
         snackbarHostState.showSnackbar(
-            "Impresion de prueba enviada correctamente",
+            "Impresión de prueba enviada correctamente",
             duration = SnackbarDuration.Short,
         )
     } else {
@@ -210,7 +210,7 @@ private suspend fun printGenericTestReceipt(snackbarHostState: SnackbarHostState
     val printer = AppGraph.settings.activePrinter()
     if (printer == null) {
         snackbarHostState.showSnackbar(
-            "Impresora no disponible. Verifica la conexion.",
+            "Impresora no disponible. Verifica la conexión.",
             duration = SnackbarDuration.Short,
         )
         return
@@ -227,7 +227,7 @@ private suspend fun printGenericTestReceipt(snackbarHostState: SnackbarHostState
     printer.printReceipt(testTransaction).fold(
         onSuccess = {
             snackbarHostState.showSnackbar(
-                "Impresion de prueba enviada correctamente",
+                "Impresión de prueba enviada correctamente",
                 duration = SnackbarDuration.Short,
             )
         },

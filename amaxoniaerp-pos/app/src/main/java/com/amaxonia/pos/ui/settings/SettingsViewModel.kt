@@ -137,7 +137,7 @@ class SettingsViewModel(
                 settingsRepository.savePrinterType(printerType)
             }.onFailure { throwable ->
                 _errorMessage.update {
-                    throwable.message ?: "No se pudo guardar la configuracion de impresora"
+                    throwable.message ?: "No se pudo guardar la configuración de impresora"
                 }
             }
         }
@@ -306,17 +306,17 @@ class SettingsViewModel(
         return runCatching {
             require(settings.ipAddress.isNotBlank()) { "Ingresa la IP de The Factory HKA" }
             require(settings.port.isNotBlank()) { "Ingresa el puerto de The Factory HKA" }
-            requireNotNull(settings.port.toIntOrNull()) { "El puerto de The Factory HKA no es valido" }
+            requireNotNull(settings.port.toIntOrNull()) { "El puerto de The Factory HKA no es válido" }
             if (requireGatewaySelection) {
                 require(settings.gatewayKey.isNotBlank()) { "Selecciona una pasarela HKA en configuración de impresora" }
             }
             settingsRepository.saveFactorySettings(settings)
             _theFactorySettings.value = settings
             if (showSuccessMessage) {
-                _statusMessage.value = "Configuracion de The Factory HKA guardada"
+                _statusMessage.value = "Configuración de The Factory HKA guardada"
             }
         }.onFailure { throwable ->
-            _errorMessage.value = throwable.message ?: "No se pudo guardar la configuracion de The Factory HKA"
+            _errorMessage.value = throwable.message ?: "No se pudo guardar la configuración de The Factory HKA"
         }
     }
 
@@ -334,7 +334,7 @@ class SettingsViewModel(
             else -> {
                 val result = diagnostics.testConnection(settings.ipAddress, settings.port.toInt())
                 if (result.success) {
-                    "Conexion exitosa (${result.latencyMs}ms)"
+                    "Conexión exitosa (${result.latencyMs}ms)"
                 } else {
                     result.errorMessage ?: "No se pudo conectar"
                 }

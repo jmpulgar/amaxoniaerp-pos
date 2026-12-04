@@ -24,7 +24,7 @@ private const val ACH_PAYMENT_AMOUNT = 1_510.00
  * Visual regression surface for the cash-close (Cierre de Caja) screen.
  *
  * Exercises the production [ReadyContent] composable with the ready-state summary at every
- * target Android width plus landscape, including enormous amounts ("Cierre Esperado", payment
+ * target Android width plus landscape, including enormous amounts ("Cierre esperado", payment
  * lines) that must shrink via AdaptiveAmountText instead of clipping, and long caja names /
  * payment labels that must ellipsize gracefully.
  */

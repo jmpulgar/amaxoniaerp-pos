@@ -216,8 +216,8 @@ private fun ProcessingCreditNoteOverlay(elapsedSeconds: Int) {
         }
     val stageSubtitle =
         when {
-            elapsedSeconds < 4 -> "Validando nota de crédito, caja e inventario..."
-            elapsedSeconds < 10 -> "Enviando el documento al proveedor fiscal..."
+            elapsedSeconds < 4 -> "Validando nota de crédito, caja e inventario…"
+            elapsedSeconds < 10 -> "Enviando el documento al proveedor fiscal…"
             elapsedSeconds < 24 -> "TheFactory está procesando el CUFE y el QR..."
             else -> "La respuesta está tardando un poco más de lo normal, seguimos esperando."
         }
@@ -425,7 +425,7 @@ private fun CreditNotesListContent(
         Spacer(modifier = Modifier.height(12.dp))
         when {
             state.isLoading && state.creditNotes.isEmpty() -> {
-                CreditNotesLoadingState(message = "Cargando notas de crédito...")
+                CreditNotesLoadingState(message = "Cargando notas de crédito…")
             }
             !state.isLoading && state.creditNotes.isEmpty() -> {
                 EmptyState(
@@ -485,14 +485,14 @@ private fun CreditNoteInvoicePickerContent(
         Spacer(modifier = Modifier.height(12.dp))
         when {
             state.isLoading && state.sourceInvoices.isEmpty() -> {
-                CreditNotesLoadingState(message = "Buscando facturas elegibles...")
+                CreditNotesLoadingState(message = "Buscando facturas elegibles…")
             }
             !state.isLoading && state.sourceInvoices.isEmpty() -> {
                 EmptyState(
                     icon = Icons.Default.Inventory2,
                     title = "No hay facturas elegibles",
                     subtitle =
-                        "No se encontraron facturas con saldo disponible para el periodo seleccionado " +
+                        "No se encontraron facturas con saldo disponible para el período seleccionado " +
                             "(${state.invoiceDateFilter.displayLabel()})",
                 )
             }
@@ -652,7 +652,7 @@ private fun CreditNoteCreateContent(
     val invoice = state.selectedInvoice
     if (invoice == null) {
         if (state.isLoading) {
-            CreditNotesLoadingState(message = "Cargando detalle de la factura...")
+            CreditNotesLoadingState(message = "Cargando detalle de la factura…")
         } else {
             EmptyState(
                 icon = Icons.AutoMirrored.Filled.ReceiptLong,
@@ -671,7 +671,7 @@ private fun CreditNoteCreateContent(
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    "Generar la Nota de Crédito",
+                    "Generar la nota de crédito",
                     fontWeight = FontWeight.Bold,
                     fontSize = 24.sp,
                     color = MaterialTheme.colorScheme.onBackground,

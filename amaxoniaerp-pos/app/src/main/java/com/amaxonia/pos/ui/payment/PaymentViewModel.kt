@@ -214,10 +214,10 @@ class PaymentViewModel(
                 lastFormapagoDetalle = details.payload,
                 isProcessingPayment = true,
                 paymentError = null,
-                gatewayStatusMessage = "Validando cobro...",
+                gatewayStatusMessage = "Validando cobro…",
             )
         }
-        onPaymentProcessingChanged?.invoke(true, "Validando cobro...")
+        onPaymentProcessingChanged?.invoke(true, "Validando cobro…")
     }
 
     private fun applyPaymentResult(result: PaymentFlowResult) {

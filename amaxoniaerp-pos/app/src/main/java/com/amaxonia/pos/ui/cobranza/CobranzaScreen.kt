@@ -1,5 +1,10 @@
 package com.amaxonia.pos.ui.cobranza
 
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -31,6 +36,7 @@ import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -203,11 +209,12 @@ private fun androidx.compose.foundation.lazy.LazyListScope.invoicesSection(
             }
         }
     }
+    if (state.isLoadingInvoices && state.invoices.isNotEmpty()) {
+        item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+    }
     when {
-        state.isLoadingInvoices ->
-            item {
-                Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-            }
+        state.isLoadingInvoices && state.invoices.isEmpty() ->
+            items(SKELETON_ROWS) { InvoiceSkeletonRow() }
         state.invoices.isEmpty() ->
             item {
                 Text(
@@ -228,6 +235,28 @@ private fun androidx.compose.foundation.lazy.LazyListScope.invoicesSection(
             }
     }
 }
+
+/** Fila de carga con la forma de una factura: la pantalla no salta al llegar los datos. */
+@Composable
+private fun InvoiceSkeletonRow() {
+    val transition = rememberInfiniteTransition(label = "invoiceSkeleton")
+    val alpha by transition.animateFloat(
+        initialValue = SKELETON_MIN_ALPHA,
+        targetValue = SKELETON_MAX_ALPHA,
+        animationSpec = infiniteRepeatable(tween(SKELETON_PULSE_MS), RepeatMode.Reverse),
+        label = "invoiceSkeletonAlpha",
+    )
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = alpha),
+        modifier = Modifier.fillMaxWidth().height(72.dp),
+    ) {}
+}
+
+private const val SKELETON_ROWS = 3
+private const val SKELETON_MIN_ALPHA = 0.35f
+private const val SKELETON_MAX_ALPHA = 0.8f
+private const val SKELETON_PULSE_MS = 700
 
 @Composable
 private fun InvoiceRow(

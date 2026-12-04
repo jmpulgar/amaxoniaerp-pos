@@ -402,7 +402,7 @@ fun DashboardScreen(
                 ) {
                     Text(
                         when {
-                            state.isPrintingAutomaticCloseTicket -> "Imprimiendo..."
+                            state.isPrintingAutomaticCloseTicket -> "Imprimiendo…"
                             canPrint -> "Imprimir"
                             else -> "Entendido"
                         },
@@ -714,7 +714,7 @@ fun DashboardScreen(
                             TextField(
                                 value = state.searchQuery,
                                 onValueChange = { viewModel.onAction(DashboardCatalogUiAction.SetSearchQuery(it)) },
-                                placeholder = { Text("Buscar...", color = MaterialTheme.colorScheme.onSurfaceVariant) },
+                                placeholder = { Text("Buscar…", color = MaterialTheme.colorScheme.onSurfaceVariant) },
                                 singleLine = true,
                                 textStyle = TextStyle(fontSize = 16.sp, color = MaterialTheme.colorScheme.primary),
                                 colors =
@@ -735,7 +735,7 @@ fun DashboardScreen(
                                         .focusRequester(searchFocusRequester),
                             )
                         } else {
-                            Text("Punto de Venta", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                            Text("Punto de venta", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                         }
                     },
                     navigationIcon = {
@@ -763,7 +763,7 @@ fun DashboardScreen(
                                 }
                             },
                         ) {
-                            Icon(Icons.Default.Menu, contentDescription = "Menu", tint = MaterialTheme.colorScheme.primary)
+                            Icon(Icons.Default.Menu, contentDescription = "Menú", tint = MaterialTheme.colorScheme.primary)
                         }
                     },
                     actions = {
@@ -883,7 +883,7 @@ fun DashboardScreen(
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = "Sincronizando datos...",
+                                text = "Sincronizando datos…",
                                 style = TextStyle(fontSize = 12.sp, color = MaterialTheme.colorScheme.primary),
                             )
                         }
@@ -968,7 +968,7 @@ fun DashboardScreen(
                                 ) {
                                     if (state.bottomSelected == 1) {
                                         Text(
-                                            text = "Productos Más Vendidos",
+                                            text = "Productos más vendidos",
                                             style = MaterialTheme.typography.titleMedium,
                                             color = MaterialTheme.colorScheme.onSurface,
                                             modifier = Modifier.weight(1f),
@@ -1270,7 +1270,7 @@ private fun ProductQuantitySheet(
             )
 
             if (!isValid) {
-                Text("La cantidad minima es 1.", color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
+                Text("La cantidad mínima es 1.", color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
             }
 
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {

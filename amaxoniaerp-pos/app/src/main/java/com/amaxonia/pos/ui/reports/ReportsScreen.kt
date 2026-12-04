@@ -257,7 +257,7 @@ private fun ReportsLoading(modifier: Modifier = Modifier) {
         ) {
             CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
             Text(
-                text = "Cargando reportes...",
+                text = "Cargando reportes…",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

@@ -113,7 +113,7 @@ class ComandaViewModel(
         val carrito = cartRepository.cartItems.value
         val pendientesBackend = _state.value.pendientes
         if (carrito.isEmpty() && pendientesBackend.isEmpty()) {
-            _state.update { it.copy(error = "No hay items para enviar") }
+            _state.update { it.copy(error = "No hay artículos para enviar") }
             return
         }
         if (_state.value.isSending) return

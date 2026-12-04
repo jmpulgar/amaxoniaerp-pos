@@ -77,7 +77,7 @@ class GatewayCallbackWorker(
                 id = entry.clientCorrelationId,
                 status = QueueGatewayCallbackUseCase.STATUS_TERMINAL_AWAITING,
                 rawResponse = entry.gatewayRawResponse,
-                message = "Reconciliacion manual requerida: callback de pasarela no recibido",
+                message = "Reconciliación manual requerida: callback de pasarela no recibido",
             )
             SafeLog.w(TAG, "Gateway callback terminal for ${entry.clientCorrelationId} after $nextRetry cycles")
             // Auditoría ítem 10 (OBS-001): the callback never arrived; this

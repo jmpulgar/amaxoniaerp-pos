@@ -16,6 +16,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedTextField
@@ -27,6 +28,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -51,6 +54,12 @@ fun FormSection(
     }
 }
 
+/**
+ * Campo de texto del POS con etiqueta superior, placeholder y validación:
+ * [error] se muestra siempre; [blurError] (formato de correo, teléfono…) sólo
+ * después de que el usuario sale del campo, para no marcar mientras escribe.
+ * [supportingText] es una ayuda corta debajo cuando no hay error.
+ */
 @Composable
 fun PosTextInput(
     label: String,
@@ -58,21 +67,46 @@ fun PosTextInput(
     modifier: Modifier = Modifier,
     error: String? = null,
     enabled: Boolean = true,
+    placeholder: String? = null,
+    blurError: String? = null,
+    supportingText: String? = null,
+    leadingIcon: ImageVector? = null,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
     trailingIcon: (@Composable () -> Unit)? = null,
     onValueChange: (String) -> Unit,
 ) {
+    var wasFocused by remember { mutableStateOf(false) }
+    var showBlurError by remember { mutableStateOf(false) }
+    val shownError = error ?: blurError.takeIf { showBlurError }
     Column(modifier = modifier.padding(vertical = 6.dp)) {
         Text(label, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Medium)
         Spacer(modifier = Modifier.height(4.dp))
         OutlinedTextField(
             value = value,
-            onValueChange = onValueChange,
-            modifier = Modifier.fillMaxWidth(),
+            onValueChange = {
+                if (showBlurError) showBlurError = false
+                onValueChange(it)
+            },
+            modifier =
+                Modifier.fillMaxWidth().onFocusChanged { focus ->
+                    if (focus.isFocused) {
+                        wasFocused = true
+                    } else if (wasFocused) {
+                        showBlurError = true
+                    }
+                },
             shape = RoundedCornerShape(10.dp),
             enabled = enabled,
-            isError = error != null,
+            isError = shownError != null,
+            placeholder =
+                placeholder?.let {
+                    { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = PLACEHOLDER_ALPHA)) }
+                },
+            leadingIcon =
+                leadingIcon?.let {
+                    { Icon(it, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+                },
             trailingIcon = trailingIcon,
             keyboardOptions = keyboardOptions,
             keyboardActions = keyboardActions,
@@ -87,9 +121,20 @@ fun PosTextInput(
                 ),
             singleLine = true,
         )
-        FieldError(error)
+        if (shownError != null) {
+            FieldError(shownError)
+        } else if (supportingText != null) {
+            Text(
+                text = supportingText,
+                fontSize = 11.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 4.dp, top = 2.dp),
+            )
+        }
     }
 }
+
+private const val PLACEHOLDER_ALPHA = 0.6f
 
 @Composable
 private fun FieldError(error: String?) {
@@ -111,6 +156,7 @@ fun PosDropdown(
     selectedOption: String,
     enabled: Boolean = true,
     error: String? = null,
+    placeholder: String? = null,
     onOptionSelected: (String) -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
@@ -126,6 +172,10 @@ fun PosDropdown(
                 value = selectedOption,
                 onValueChange = {},
                 readOnly = true,
+                placeholder =
+                    placeholder?.let {
+                        { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = PLACEHOLDER_ALPHA)) }
+                    },
                 enabled = enabled,
                 isError = error != null,
                 trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },

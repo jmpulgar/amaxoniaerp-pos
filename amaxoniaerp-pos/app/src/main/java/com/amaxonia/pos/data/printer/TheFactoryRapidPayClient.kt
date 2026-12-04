@@ -109,7 +109,7 @@ class TheFactoryRapidPayClient(
                 val ip = settings.ipAddress.trim()
                 val port =
                     settings.port.toIntOrNull()
-                        ?: error("Puerto HKA invalido para consultar pasarelas")
+                        ?: error("Puerto HKA inválido para consultar pasarelas")
                 require(ip.isNotBlank()) { "IP HKA requerida para consultar pasarelas" }
 
                 val payload = JSONObject().put("cmd", "K?").toString()
@@ -149,7 +149,7 @@ class TheFactoryRapidPayClient(
             SafeLog.w(TAG, "Gateway result did not include a result code")
             return RapidPayResult(
                 approved = false,
-                message = "No se recibio respuesta de la pasarela de pago",
+                message = "No se recibió respuesta de la pasarela de pago",
             )
         }
 
@@ -157,9 +157,9 @@ class TheFactoryRapidPayClient(
         val displayMessage =
             when {
                 approved && !resultJson.isNullOrBlank() -> parseApprovedMessage(resultJson)
-                approved -> message ?: "Transaccion aprobada"
+                approved -> message ?: "Transacción aprobada"
                 !message.isNullOrBlank() -> message
-                else -> "Transaccion rechazada (codigo: $code)"
+                else -> "Transacción rechazada (código: $code)"
             }
 
         return RapidPayResult(
@@ -176,9 +176,9 @@ class TheFactoryRapidPayClient(
                 .optString("message")
                 .ifBlank { json.optString("msg") }
                 .ifBlank { json.optString("responseMessage") }
-                .ifBlank { "Transaccion aprobada" }
+                .ifBlank { "Transacción aprobada" }
         } catch (_: Exception) {
-            "Transaccion aprobada"
+            "Transacción aprobada"
         }
 
     private fun parseGatewayList(responseText: String): List<GatewayOption> {
@@ -272,7 +272,7 @@ class TheFactoryRapidPayClient(
             )
         }
         return response.bytes
-            ?: error("Respuesta de cifrado invalida")
+            ?: error("Respuesta de cifrado inválida")
     }
 
     /**
@@ -291,7 +291,7 @@ class TheFactoryRapidPayClient(
             }
         }
         error(
-            "La aplicacion The Factory HKA POS no esta instalada en este dispositivo",
+            "La aplicación The Factory HKA POS no está instalada en este dispositivo",
         )
     }
 

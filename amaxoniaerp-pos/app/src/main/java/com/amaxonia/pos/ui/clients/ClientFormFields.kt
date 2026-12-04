@@ -9,7 +9,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.Email
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Phone
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Surface
@@ -66,25 +68,16 @@ internal fun ClientTypeField(
     viewModel: ClientFormViewModel,
 ) {
     val selected = state.clientTypes.firstOrNull { it.id == state.client.clientTypeId }
-    if (state.clientTypes.isEmpty() || state.clientTypes.size > MAX_CHIP_OPTIONS) {
-        PosDropdown(
-            label = required("Tipo de cliente", !state.isVenezuela),
-            options = state.clientTypes.map { it.name },
-            selectedOption = selected?.name ?: if (state.clientTypes.isEmpty()) "Cargando..." else "",
-            enabled = state.clientTypes.isNotEmpty(),
-            error = state.errorFor(ClientField.CLIENT_TYPE),
-            onOptionSelected = { name ->
-                state.clientTypes.firstOrNull { it.name == name }?.let(viewModel::onClientTypeSelected)
-            },
-        )
-        return
-    }
-    ChoiceChipGroup(
+    PosDropdown(
         label = required("Tipo de cliente", !state.isVenezuela),
         options = state.clientTypes.map { it.name },
-        selected = selected?.name,
+        selectedOption = selected?.name ?: if (state.clientTypes.isEmpty()) "Cargando…" else "",
+        enabled = state.clientTypes.isNotEmpty(),
         error = state.errorFor(ClientField.CLIENT_TYPE),
-        onSelect = { name -> state.clientTypes.firstOrNull { it.name == name }?.let(viewModel::onClientTypeSelected) },
+        placeholder = "Selecciona el tipo de cliente",
+        onOptionSelected = { name ->
+            state.clientTypes.firstOrNull { it.name == name }?.let(viewModel::onClientTypeSelected)
+        },
     )
 }
 
@@ -231,6 +224,8 @@ internal fun IdentificationFields(
             value = value,
             modifier = Modifier.weight(1f),
             error = state.errorFor(ClientField.IDENTIFICATION),
+            blurError = state.formatErrorFor(ClientField.IDENTIFICATION, value),
+            placeholder = identificationPlaceholder(state),
             keyboardOptions =
                 KeyboardOptions(
                     capitalization = KeyboardCapitalization.Characters,
@@ -252,6 +247,7 @@ internal fun IdentificationFields(
                 value = client.dv,
                 modifier = Modifier.width(DV_FIELD_WIDTH),
                 error = state.errorFor(ClientField.DV),
+                placeholder = "00",
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 onValueChange = { dv -> viewModel.updateField { copy(dv = dv.filter { it.isDigit() }.take(2)) } },
             )
@@ -321,6 +317,8 @@ internal fun NameFields(
         label = required(if (isLegal) "Razón social" else "Nombre", ClientRules.requiresName(state.countryCode, client.clientTypeId)),
         value = client.firstName,
         error = state.errorFor(ClientField.NAME),
+        blurError = state.formatErrorFor(ClientField.NAME, client.firstName),
+        placeholder = if (isLegal) "Ej. Distribuidora Panamá, S.A." else "Ej. María",
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
         onValueChange = { viewModel.updateField { copy(firstName = it) } },
     )
@@ -328,6 +326,8 @@ internal fun NameFields(
         label = if (isLegal) "Nombre comercial" else "Apellido",
         value = client.lastName,
         error = state.errorFor(ClientField.LAST_NAME),
+        blurError = state.formatErrorFor(ClientField.LAST_NAME, client.lastName),
+        placeholder = if (isLegal) "Ej. Distribuidora Panamá" else "Ej. González",
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
         onValueChange = { viewModel.updateField { copy(lastName = it) } },
     )
@@ -342,15 +342,30 @@ internal fun ContactFields(
         label = "Correo electrónico",
         value = state.client.email,
         error = state.errorFor(ClientField.EMAIL),
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-        onValueChange = { viewModel.updateField { copy(email = it.trim()) } },
+        blurError = state.formatErrorFor(ClientField.EMAIL, state.client.email),
+        placeholder = "nombre@correo.com",
+        leadingIcon = Icons.Outlined.Email,
+        supportingText = "Aquí se envía la factura electrónica",
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
+        onValueChange = { viewModel.updateField { copy(email = it.trim().take(EMAIL_INPUT_MAX)) } },
     )
     PosTextInput(
-        label = if (state.isVenezuela) "Teléfono" else "Teléfono (9999-9999)",
+        label = "Teléfono",
         value = state.client.phone,
         error = state.errorFor(ClientField.PHONE),
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-        onValueChange = { viewModel.updateField { copy(phone = it) } },
+        blurError = state.formatErrorFor(ClientField.PHONE, state.client.phone),
+        placeholder = if (state.isVenezuela) "0414-1234567" else "6000-0000",
+        leadingIcon = Icons.Outlined.Phone,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone, imeAction = ImeAction.Done),
+        onValueChange = { raw ->
+            val cleaned =
+                if (state.isVenezuela) {
+                    raw.filter { it.isDigit() || it in "+-() " }.take(VE_PHONE_INPUT_MAX)
+                } else {
+                    formatPanamaPhone(raw)
+                }
+            viewModel.updateField { copy(phone = cleaned) }
+        },
     )
 }
 
@@ -364,6 +379,7 @@ internal fun ForeignCountryField(
     val selected = state.countries.firstOrNull { it.id == state.client.foreignCountryId }
     PosDropdown(
         label = required("País del cliente", true),
+        placeholder = "Selecciona el país",
         options = state.countries.map { it.name },
         selectedOption = selected?.name.orEmpty(),
         enabled = state.countries.isNotEmpty(),
@@ -389,6 +405,7 @@ internal fun LocationFields(
 
     PosDropdown(
         label = required("Provincia", isRequired),
+        placeholder = "Selecciona la provincia",
         options = state.addressLevel1Options.map { it.name },
         selectedOption = level1Label,
         enabled = state.addressLevel1Options.isNotEmpty(),
@@ -399,6 +416,7 @@ internal fun LocationFields(
     )
     PosDropdown(
         label = required("Distrito", isRequired),
+        placeholder = "Selecciona el distrito",
         options = state.addressLevel2Options.map { it.name },
         selectedOption = level2Label,
         enabled = client.addressLevel1.isNotBlank() && state.addressLevel2Options.isNotEmpty(),
@@ -409,6 +427,7 @@ internal fun LocationFields(
     )
     PosDropdown(
         label = required("Corregimiento", isRequired),
+        placeholder = "Selecciona el corregimiento",
         options = state.addressLevel3Options.map { it.name },
         selectedOption = level3Label,
         enabled = client.addressLevel2.isNotBlank() && state.addressLevel3Options.isNotEmpty(),
@@ -429,6 +448,7 @@ internal fun AddressDetailField(
         label = required(if (state.isVenezuela) "Dirección fiscal" else "Dirección exacta", isRequired),
         value = state.client.addressDetail,
         error = state.errorFor(ClientField.ADDRESS),
+        placeholder = if (state.isVenezuela) "Av. principal, edificio, piso, ciudad" else "Ej. Calle 50, Edificio Global, piso 3",
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
         onValueChange = { viewModel.updateField { copy(addressDetail = it) } },
     )
@@ -477,5 +497,30 @@ internal val ClientFormState.quickShowsAddress: Boolean
 internal val ClientFormState.showsForeignFields: Boolean
     get() = isForeign
 
-private const val MAX_CHIP_OPTIONS = 4
 private val DV_FIELD_WIDTH = 96.dp
+private const val EMAIL_INPUT_MAX = 100
+private const val VE_PHONE_INPUT_MAX = 20
+private const val PA_PHONE_DIGITS = 8
+private const val PA_PHONE_GROUP = 4
+
+/**
+ * Teléfono de Panamá mientras se escribe: sólo dígitos y guion, máximo 8 dígitos;
+ * con 8 dígitos sin guion lo formatea como 9999-9999.
+ */
+internal fun formatPanamaPhone(raw: String): String {
+    val filtered = raw.filter { it.isDigit() || it == '-' }
+    val digits = filtered.filter { it.isDigit() }.take(PA_PHONE_DIGITS)
+    return when {
+        digits.length == PA_PHONE_DIGITS -> digits.take(PA_PHONE_GROUP) + "-" + digits.drop(PA_PHONE_GROUP)
+        filtered.count { it == '-' } > 1 -> digits
+        else -> filtered.take(PA_PHONE_DIGITS + 1)
+    }
+}
+
+private fun identificationPlaceholder(state: ClientFormState): String =
+    when {
+        state.isVenezuela -> "V12345678"
+        state.client.clientTypeId == ClientRules.EXTRANJERO -> "Número del documento"
+        state.client.taxpayerType == TaxpayerType.JURIDICO -> "155123456-2-2021"
+        else -> "8-123-4567"
+    }

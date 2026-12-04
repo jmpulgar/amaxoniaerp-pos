@@ -155,7 +155,7 @@ private fun HistoryTopAppBar(onBack: () -> Unit) {
     TopAppBar(
         title = {
             Text(
-                "Historial de Facturas",
+                "Historial de facturas",
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary,
             )
@@ -219,12 +219,15 @@ private fun HistoryContent(
     when {
         // El loading cubre también el "Aplicar" con lista previa: mientras
         // refresca, el contenido completo es el estado de carga.
-        state.isLoading -> HistoryLoadingState()
+        state.isLoading && state.transactions.isEmpty() -> HistoryLoadingState()
         state.error != null -> HistoryErrorState(error = state.error, onRetry = viewModel::retry)
         state.isOffline && state.transactions.isEmpty() -> HistoryOfflineEmptyState()
         state.transactions.isEmpty() -> HistoryEmptyState()
         else ->
             Column(modifier = Modifier.fillMaxSize()) {
+                if (state.isLoading) {
+                    androidx.compose.material3.LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                }
                 if (state.isOffline) {
                     HistoryOfflineBanner()
                 }
@@ -246,7 +249,7 @@ private fun HistoryLoadingState() {
             CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
             Spacer(modifier = Modifier.height(16.dp))
             Text(
-                "Cargando facturas...",
+                "Cargando facturas…",
                 fontSize = 14.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -314,7 +317,7 @@ private fun HistoryEmptyState() {
             )
             Spacer(modifier = Modifier.height(8.dp))
             Text(
-                "Las facturas apareceran aqui una vez que realices ventas",
+                "Las facturas aparecerán aquí una vez que realices ventas",
                 fontSize = 13.sp,
                 color = MaterialTheme.colorScheme.outline,
             )
@@ -340,7 +343,7 @@ private fun HistoryOfflineEmptyState() {
             )
             Spacer(modifier = Modifier.height(16.dp))
             Text(
-                "Sin conexion a internet",
+                "Sin conexión a internet",
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Medium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -582,7 +585,7 @@ internal fun HistoryFilterActions(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
             }
-            Text(if (isApplying) "Aplicando..." else "Aplicar")
+            Text(if (isApplying) "Aplicando…" else "Aplicar")
         }
     }
 }
