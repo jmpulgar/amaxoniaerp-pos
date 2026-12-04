@@ -1,5 +1,6 @@
 package com.amaxonia.pos.data.repository
 
+import com.amaxonia.pos.domain.model.DerivedTaxRate
 import com.amaxonia.pos.data.remote.dto.ClientDto
 import com.amaxonia.pos.data.remote.dto.CompanyDetailsDto
 import com.amaxonia.pos.data.remote.dto.CompanyDto
@@ -27,7 +28,6 @@ import com.amaxonia.pos.domain.model.options.ProductOptionItem
 import com.amaxonia.pos.domain.repository.ImageUrlResolver
 import java.util.UUID
 
-private const val PERCENT_MULTIPLIER = 100.0
 private const val DEFAULT_TAX_RATE = 7.0
 
 private fun priceByLabel(
@@ -68,14 +68,7 @@ private fun resolveEffectiveTaxRate(
     prices: List<PriceLevel>,
 ): Double {
     if (resolvedIsExempt) return 0.0
-    val derivedTax =
-        prices.firstNotNullOfOrNull { p ->
-            if (p.pricePlusTax > p.price && p.price > 0.0) {
-                ((p.pricePlusTax - p.price) / p.price) * PERCENT_MULTIPLIER
-            } else {
-                null
-            }
-        }
+    val derivedTax = DerivedTaxRate.fromPrices(prices)
     return when {
         rawTaxRate != null && rawTaxRate > 0.0 -> rawTaxRate
         derivedTax != null && derivedTax > 0.0 -> derivedTax

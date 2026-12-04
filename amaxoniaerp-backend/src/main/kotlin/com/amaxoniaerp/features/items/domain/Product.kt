@@ -1,8 +1,11 @@
 package com.amaxoniaerp.features.items.domain
 
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class Product(
     val id: String = "",
@@ -21,7 +24,12 @@ data class Product(
     val line: String = "",
     val gobSegment: String = "",
     val gobFamily: String = "",
+    // Siempre se envían: con `encodeDefaults = false` un producto al 7 % (el valor por defecto)
+    // salía sin `taxRate` y el POS derivaba la tasa de los precios redondeados (0.91/0.85 =
+    // 7.06 %), una tasa ilegal que la DGI rechaza (2152).
+    @EncodeDefault
     val isExempt: Boolean = false,
+    @EncodeDefault
     val taxRate: Double = 7.0,
     val costActual: Double = 0.0,
     val costAverage: Double = 0.0,

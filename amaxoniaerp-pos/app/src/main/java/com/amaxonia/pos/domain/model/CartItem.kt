@@ -3,7 +3,6 @@ package com.amaxonia.pos.domain.model
 import com.amaxonia.pos.domain.model.options.ProductComposition
 import kotlinx.serialization.Serializable
 
-private const val PERCENT_MULTIPLIER = 100.0
 private const val COD_TIPO_PRECIO_B = 3
 private const val COD_TIPO_PRECIO_C = 4
 private const val COD_TIPO_PRECIO_D = 5
@@ -47,14 +46,7 @@ data class CartItem(
         get() {
             if (product.isExempt) return 0.0
             if (product.taxRate > 0.0) return product.taxRate
-            val priceDerivedTax =
-                product.prices.firstNotNullOfOrNull { p ->
-                    if (p.pricePlusTax > p.price && p.price > 0.0) {
-                        ((p.pricePlusTax - p.price) / p.price) * PERCENT_MULTIPLIER
-                    } else {
-                        null
-                    }
-                }
+            val priceDerivedTax = DerivedTaxRate.fromPrices(product.prices)
             if (priceDerivedTax != null && priceDerivedTax > 0.0) return priceDerivedTax
             return 7.0
         }
