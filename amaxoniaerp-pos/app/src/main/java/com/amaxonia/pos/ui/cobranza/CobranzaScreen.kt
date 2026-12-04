@@ -226,12 +226,14 @@ private fun androidx.compose.foundation.lazy.LazyListScope.invoicesSection(
             }
         else ->
             items(state.invoices, key = { it.idFactura }) { invoice ->
-                InvoiceRow(
-                    invoice = invoice,
-                    amount = state.selectedAmounts[invoice.idFactura],
-                    onToggle = { onAction(CobranzaAction.ToggleInvoice(invoice.idFactura)) },
-                    onAmountChange = { onAction(CobranzaAction.SetInvoiceAmount(invoice.idFactura, it)) },
-                )
+                Box(modifier = Modifier.animateItem()) {
+                    InvoiceRow(
+                        invoice = invoice,
+                        amount = state.selectedAmounts[invoice.idFactura],
+                        onToggle = { onAction(CobranzaAction.ToggleInvoice(invoice.idFactura)) },
+                        onAmountChange = { onAction(CobranzaAction.SetInvoiceAmount(invoice.idFactura, it)) },
+                    )
+                }
             }
     }
 }

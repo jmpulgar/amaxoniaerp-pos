@@ -2,6 +2,7 @@
 
 package com.amaxonia.pos.ui.payment
 
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -140,197 +141,64 @@ internal fun CelebrationHero(modifier: Modifier = Modifier) {
             val cx = size.width / 2f
             val cy = size.height / 2f
 
-            // 1. Halo exterior más suave
+            // 1. Halos verdes que "respiran"
             val outerHaloRadius = 80.dp.toPx() * entranceProgress.value * breathingPulse
-            drawCircle(
-                color = Color(0xFFEBF3FE),
-                radius = outerHaloRadius,
-                center = Offset(cx, cy),
-            )
-
-            // 2. Halo interior suave
+            drawCircle(color = SuccessPalette.container, radius = outerHaloRadius, center = Offset(cx, cy))
             val midHaloRadius = 64.dp.toPx() * entranceProgress.value * (2f - breathingPulse)
-            drawCircle(
-                color = Color(0xFFD6E6FD),
-                radius = midHaloRadius,
-                center = Offset(cx, cy),
-            )
+            drawCircle(color = SuccessPalette.border.copy(alpha = 0.45f), radius = midHaloRadius, center = Offset(cx, cy))
 
-            // 3. Disco central azul real con resorte
-            val discRadius = 48.dp.toPx() * discScale.value
+            // 2. Disco esmeralda con resorte
+            val discRadius = 46.dp.toPx() * discScale.value
             if (discRadius > 1f) {
-                // Sombra suave bajo el disco
                 drawCircle(
-                    color = Color(0xFF1664EA).copy(alpha = 0.25f),
-                    radius = discRadius + 3.dp.toPx(),
-                    center = Offset(cx, cy + 2.dp.toPx()),
+                    color = SuccessPalette.accentDeep.copy(alpha = 0.22f),
+                    radius = discRadius + 4.dp.toPx(),
+                    center = Offset(cx, cy + 3.dp.toPx()),
                 )
-
-                // Círculo principal azul
                 drawCircle(
-                    color = Color(0xFF1664EA),
+                    brush =
+                        Brush.linearGradient(
+                            colors = listOf(SuccessPalette.accent, SuccessPalette.accentDeep),
+                            start = Offset(cx - discRadius, cy - discRadius),
+                            end = Offset(cx + discRadius, cy + discRadius),
+                        ),
                     radius = discRadius,
                     center = Offset(cx, cy),
                 )
+                // Brillo superior sutil
+                drawCircle(
+                    color = Color.White.copy(alpha = 0.14f),
+                    radius = discRadius * 0.82f,
+                    center = Offset(cx - discRadius * 0.18f, cy - discRadius * 0.22f),
+                )
+                drawSparkleStar(
+                    cx = cx + discRadius * 0.62f,
+                    cy = cy - discRadius * 0.62f,
+                    radius = 4.dp.toPx(),
+                    color = Color.White.copy(alpha = 0.8f * sparkleTwinkle),
+                )
 
-                // Contenido dentro del disco azul (recortado)
-                val clipCirclePath =
-                    Path().apply {
-                        addOval(
-                            androidx.compose.ui.geometry.Rect(
-                                center = Offset(cx, cy),
-                                radius = discRadius,
-                            ),
-                        )
-                    }
-
-                clipPath(clipCirclePath) {
-                    // Líneas de fondo decorativas dentro del disco azul
-                    val wavePath =
+                // 3. Check blanco que se dibuja
+                if (checkProgress.value > 0f) {
+                    val checkPath =
                         Path().apply {
-                            moveTo(cx - discRadius, cy + discRadius * 0.4f)
-                            cubicTo(
-                                cx - discRadius * 0.4f,
-                                cy + discRadius * 0.1f,
-                                cx + discRadius * 0.2f,
-                                cy + discRadius * 0.7f,
-                                cx + discRadius,
-                                cy + discRadius * 0.35f,
-                            )
-                            lineTo(cx + discRadius, cy + discRadius)
-                            lineTo(cx - discRadius, cy + discRadius)
-                            close()
+                            moveTo(cx - 17.dp.toPx(), cy + 1.dp.toPx())
+                            lineTo(cx - 5.dp.toPx(), cy + 13.dp.toPx())
+                            lineTo(cx + 18.dp.toPx(), cy - 11.dp.toPx())
                         }
+                    val measurer = PathMeasure().apply { setPath(checkPath, forceClosed = false) }
+                    val visibleSegment = Path()
+                    measurer.getSegment(
+                        startDistance = 0f,
+                        stopDistance = measurer.length * checkProgress.value,
+                        destination = visibleSegment,
+                        startWithMoveTo = true,
+                    )
                     drawPath(
-                        path = wavePath,
-                        color = Color.White.copy(alpha = 0.12f),
-                    )
-
-                    // Estrellas decorativas dentro del disco
-                    drawSparkleStar(
-                        cx = cx - 24.dp.toPx(),
-                        cy = cy - 24.dp.toPx(),
-                        radius = 4.dp.toPx(),
-                        color = Color.White.copy(alpha = 0.75f * sparkleTwinkle),
-                    )
-                    drawSparkleStar(
-                        cx = cx + 26.dp.toPx(),
-                        cy = cy - 18.dp.toPx(),
-                        radius = 3.2.dp.toPx(),
-                        color = Color.White.copy(alpha = 0.65f * (1.4f - sparkleTwinkle)),
-                    )
-                    drawSparkleStar(
-                        cx = cx + 22.dp.toPx(),
-                        cy = cy + 22.dp.toPx(),
-                        radius = 3.dp.toPx(),
-                        color = Color.White.copy(alpha = 0.6f * sparkleTwinkle),
-                    )
-                    drawSparkleStar(
-                        cx = cx - 22.dp.toPx(),
-                        cy = cy + 20.dp.toPx(),
-                        radius = 2.5.dp.toPx(),
-                        color = Color.White.copy(alpha = 0.5f),
-                    )
-
-                    // Puntos brillantes flotantes
-                    drawCircle(
-                        color = Color.White.copy(alpha = 0.6f),
-                        radius = 1.5.dp.toPx(),
-                        center = Offset(cx - 32.dp.toPx(), cy - 6.dp.toPx()),
-                    )
-                    drawCircle(
-                        color = Color.White.copy(alpha = 0.6f),
-                        radius = 1.5.dp.toPx(),
-                        center = Offset(cx + 32.dp.toPx(), cy + 6.dp.toPx()),
-                    )
-
-                    // 4. Ilustración del teléfono móvil (blanco con pantalla y badge de check)
-                    val phoneWidth = 36.dp.toPx() * discScale.value
-                    val phoneHeight = 56.dp.toPx() * discScale.value
-                    val phoneCorner = 7.dp.toPx() * discScale.value
-
-                    val phoneLeft = cx - phoneWidth / 2f
-                    val phoneTop = cy - phoneHeight / 2f
-
-                    // Sombra sutil del teléfono
-                    drawRoundRect(
-                        color = Color(0x33000000),
-                        topLeft = Offset(phoneLeft, phoneTop + 2.dp.toPx()),
-                        size = Size(phoneWidth, phoneHeight),
-                        cornerRadius = CornerRadius(phoneCorner, phoneCorner),
-                    )
-
-                    // Cuerpo del teléfono
-                    drawRoundRect(
+                        path = visibleSegment,
                         color = Color.White,
-                        topLeft = Offset(phoneLeft, phoneTop),
-                        size = Size(phoneWidth, phoneHeight),
-                        cornerRadius = CornerRadius(phoneCorner, phoneCorner),
+                        style = Stroke(width = 6.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
                     )
-
-                    // Altavoz/Notch superior
-                    val notchWidth = 8.dp.toPx() * discScale.value
-                    val notchHeight = 1.8.dp.toPx() * discScale.value
-                    drawRoundRect(
-                        color = Color(0xFFD2DCEE),
-                        topLeft = Offset(cx - notchWidth / 2f, phoneTop + 3.dp.toPx()),
-                        size = Size(notchWidth, notchHeight),
-                        cornerRadius = CornerRadius(notchHeight / 2f, notchHeight / 2f),
-                    )
-
-                    // Pantalla del teléfono
-                    val screenPaddingX = 3.dp.toPx() * discScale.value
-                    val screenPaddingTop = 7.dp.toPx() * discScale.value
-                    val screenPaddingBottom = 4.dp.toPx() * discScale.value
-                    val screenWidth = phoneWidth - screenPaddingX * 2f
-                    val screenHeight = phoneHeight - screenPaddingTop - screenPaddingBottom
-                    val screenCorner = 4.dp.toPx() * discScale.value
-
-                    drawRoundRect(
-                        color = Color(0xFFF1F6FE),
-                        topLeft = Offset(phoneLeft + screenPaddingX, phoneTop + screenPaddingTop),
-                        size = Size(screenWidth, screenHeight),
-                        cornerRadius = CornerRadius(screenCorner, screenCorner),
-                    )
-
-                    // Badge circular azul de confirmación en la pantalla
-                    val badgeRadius = 9.5.dp.toPx() * discScale.value
-                    val badgeCenterY = cy + 2.dp.toPx()
-                    drawCircle(
-                        color = Color(0xFF1664EA),
-                        radius = badgeRadius,
-                        center = Offset(cx, badgeCenterY),
-                    )
-
-                    // 5. Checkmark animado dentro del badge
-                    if (checkProgress.value > 0f) {
-                        val checkPath =
-                            Path().apply {
-                                moveTo(cx - 4.2.dp.toPx(), badgeCenterY + 0.6.dp.toPx())
-                                lineTo(cx - 1.2.dp.toPx(), badgeCenterY + 3.6.dp.toPx())
-                                lineTo(cx + 4.8.dp.toPx(), badgeCenterY - 2.8.dp.toPx())
-                            }
-
-                        val measurer = PathMeasure().apply { setPath(checkPath, forceClosed = false) }
-                        val visibleSegment = Path()
-                        measurer.getSegment(
-                            startDistance = 0f,
-                            stopDistance = measurer.length * checkProgress.value,
-                            destination = visibleSegment,
-                            startWithMoveTo = true,
-                        )
-
-                        drawPath(
-                            path = visibleSegment,
-                            color = Color.White,
-                            style =
-                                Stroke(
-                                    width = 2.2.dp.toPx(),
-                                    cap = StrokeCap.Round,
-                                    join = StrokeJoin.Round,
-                                ),
-                        )
-                    }
                 }
             }
         }
@@ -374,12 +242,12 @@ private fun buildCelebrationParticles(): List<ConfettiParticle> {
     val random = Random(CONFETTI_RANDOM_SEED)
     val palette =
         listOf(
-            Color(0xFF3B82F6), // Royal Blue
-            Color(0xFF60A5FA), // Light Blue
-            Color(0xFF10B981), // Emerald Green
-            Color(0xFFF59E0B), // Amber Gold
-            Color(0xFF8B5CF6), // Purple
-            Color(0xFFFFFFFF), // Crisp White
+            Color(0xFF10B981), // Esmeralda
+            Color(0xFF34D399), // Menta
+            Color(0xFF201B82), // Índigo Flow
+            Color(0xFF4F46E5), // Índigo 600
+            Color(0xFFA37EE3), // Lavanda Flow
+            Color(0xFFF59E0B), // Ámbar
         )
 
     return List(CONFETTI_PARTICLE_COUNT) { index ->

@@ -12,6 +12,8 @@ import com.amaxoniaerp.features.sync.domain.PromotionSyncDto
 import com.amaxoniaerp.features.sync.domain.SyncEntityType
 import com.amaxoniaerp.features.sync.domain.SyncScope
 import org.jetbrains.exposed.sql.Query
+import org.jetbrains.exposed.sql.ResultRow
+import org.jetbrains.exposed.sql.SqlExpressionBuilder.inList
 import org.jetbrains.exposed.sql.and
 import org.jetbrains.exposed.sql.andWhere
 import org.jetbrains.exposed.sql.selectAll
@@ -29,6 +31,41 @@ class DeltaHydrator(
         entityId: String,
         countryCode: String,
         scope: SyncScope,
+    ): Hydrated = hydrateOne(type, entityId, countryCode, scope, smallLists = mutableMapOf())
+
+    /**
+     * Hidrata una página del feed en lote: los productos y clientes (el grueso del feed) se leen
+     * con un `IN` por tipo en lugar de un SELECT por cambio, y los catálogos pequeños se cargan
+     * una sola vez por página. El resultado es el mismo, en el mismo orden, que llamar
+     * [hydrate] por cada cambio.
+     */
+    fun hydrateAll(
+        changes: List<Pair<SyncEntityType, String>>,
+        countryCode: String,
+        scope: SyncScope,
+    ): List<Hydrated> {
+        val productRows = loadProductRows(changes, countryCode)
+        val clientRows = loadClientRows(changes)
+        val smallLists = mutableMapOf<SyncEntityType, List<Any>>()
+        return changes.map { (type, entityId) ->
+            when (type) {
+                SyncEntityType.PRODUCT ->
+                    productFromRow(productRows[productKey(entityId)], countryCode, scope)
+                SyncEntityType.CLIENT ->
+                    // Sin coincidencia exacta se repite la búsqueda individual: la igualdad de MySQL
+                    // ignora mayúsculas/espacios finales y el lote se indexa por el valor exacto.
+                    clientRows[entityId]?.let { clientFromRow(it, scope) } ?: hydrateClient(entityId, scope)
+                else -> hydrateOne(type, entityId, countryCode, scope, smallLists)
+            }
+        }
+    }
+
+    private fun hydrateOne(
+        type: SyncEntityType,
+        entityId: String,
+        countryCode: String,
+        scope: SyncScope,
+        smallLists: MutableMap<SyncEntityType, List<Any>>,
     ): Hydrated =
         when (type) {
             SyncEntityType.PRODUCT -> hydrateProduct(entityId, countryCode, scope)
@@ -37,15 +74,42 @@ class DeltaHydrator(
                 hydrateByIntId(ClientSucursalTable.selectAll(), ClientSucursalTable.sucursalId, entityId) {
                     mapClientBranchSync(it)
                 }
-            SyncEntityType.CLIENT_TYPE -> hydrateFromList(entityId) { reader.loadClientTypes() }
-            SyncEntityType.PROMOTION -> hydrateFromList(entityId) { reader.promotionPage().items }
-            SyncEntityType.PROMOTION_DETAIL -> hydrateFromList(entityId) { reader.promotionDetailPage().items }
+            SyncEntityType.CLIENT_TYPE ->
+                hydrateFromList(entityId) { smallLists.getOrPut(type) { reader.loadClientTypes() } }
+            SyncEntityType.PROMOTION ->
+                hydrateFromList(entityId) { smallLists.getOrPut(type) { reader.promotionPage().items } }
+            SyncEntityType.PROMOTION_DETAIL ->
+                hydrateFromList(entityId) { smallLists.getOrPut(type) { reader.promotionDetailPage().items } }
             SyncEntityType.PAYMENT_METHOD ->
                 hydrateByIntId(CajaFormaPagoTable.selectAll(), CajaFormaPagoTable.idFormaPago, entityId) {
                     mapPaymentMethodSync(it)
                 }
             SyncEntityType.CAJA_PAYMENT_METHOD -> hydrateComposite(entityId)
         }
+
+    private fun productKey(entityId: String): Int = entityId.toIntOrNull() ?: -1
+
+    private fun loadProductRows(
+        changes: List<Pair<SyncEntityType, String>>,
+        countryCode: String,
+    ): Map<Int, ResultRow> {
+        val ids = changes.filter { it.first == SyncEntityType.PRODUCT }.map { productKey(it.second) }.distinct()
+        if (ids.isEmpty()) return emptyMap()
+        val table = ItemsTableFactory.getTableForCountry(countryCode)
+        return ids
+            .chunked(BATCH_SIZE)
+            .flatMap { chunk -> table.selectAll().where { table.idItem inList chunk }.toList() }
+            .associateBy { it[table.idItem] }
+    }
+
+    private fun loadClientRows(changes: List<Pair<SyncEntityType, String>>): Map<String, ResultRow> {
+        val ids = changes.filter { it.first == SyncEntityType.CLIENT }.map { it.second }.distinct()
+        if (ids.isEmpty()) return emptyMap()
+        return ids
+            .chunked(BATCH_SIZE)
+            .flatMap { chunk -> ClientsTable.selectAll().where { ClientsTable.idCliente inList chunk }.toList() }
+            .associateBy { it[ClientsTable.idCliente] }
+    }
 
     private fun hydrateProduct(
         entityId: String,
@@ -56,10 +120,18 @@ class DeltaHydrator(
         val rows =
             table
                 .selectAll()
-                .andWhere { table.idItem eq (entityId.toIntOrNull() ?: -1) }
+                .andWhere { table.idItem eq productKey(entityId) }
                 .limit(1)
                 .toList()
-        val row = rows.firstOrNull() ?: return Hydrated.Delete
+        return productFromRow(rows.firstOrNull(), countryCode, scope)
+    }
+
+    private fun productFromRow(
+        row: ResultRow?,
+        countryCode: String,
+        scope: SyncScope,
+    ): Hydrated {
+        if (row == null) return Hydrated.Delete
         val dto = mapRowToProductSync(row, countryCode)
         if (!scope.allProducts && dto.department !in scope.departmentIds) return Hydrated.Delete
         return Hydrated.Upsert(dto)
@@ -76,6 +148,13 @@ class DeltaHydrator(
                 .limit(1)
                 .toList()
         val row = rows.firstOrNull() ?: return Hydrated.Delete
+        return clientFromRow(row, scope)
+    }
+
+    private fun clientFromRow(
+        row: ResultRow,
+        scope: SyncScope,
+    ): Hydrated {
         val dto = mapClientSync(row)
         if (scope.branchIds.isNotEmpty() && dto.idSucursal !in scope.branchIds) return Hydrated.Delete
         if (scope.zoneCodes.isNotEmpty() && (dto.codZona == null || dto.codZona !in scope.zoneCodes)) return Hydrated.Delete
@@ -133,5 +212,10 @@ class DeltaHydrator(
         ) : Hydrated
 
         data object Delete : Hydrated
+    }
+
+    private companion object {
+        /** Ids por `IN` en la hidratación por lote (acota el tamaño de la sentencia). */
+        const val BATCH_SIZE = 500
     }
 }

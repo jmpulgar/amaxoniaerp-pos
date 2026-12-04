@@ -1,6 +1,7 @@
 package com.amaxonia.pos.ui.common.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -13,6 +14,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
@@ -46,12 +48,15 @@ fun PosGradientButton(
 ) {
     val activeGradient = gradient ?: SolidColor(MaterialTheme.colorScheme.primary)
     val shadowColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
+    val interactionSource = remember { MutableInteractionSource() }
 
     Button(
         onClick = onClick,
         enabled = enabled,
+        interactionSource = interactionSource,
         modifier =
             modifier
+                .pressScale(interactionSource)
                 .shadow(
                     elevation = if (enabled) elevation else 0.dp,
                     shape = shape,

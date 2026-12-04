@@ -499,6 +499,19 @@ class Tier1BackendFeatureCoverageE2ETest {
         }
 
     @Test
+    fun `F04-05 Summary with search filter joins clientes and only counts matching invoices`() =
+        withDatabase {
+            seedFacturaPA("f-sum-1", code = "FAC-MATCH-01", codEstatus = 2, total = 40.0)
+            seedFacturaPA("f-sum-2", code = "FAC-OTHER-02", codEstatus = 2, total = 60.0)
+
+            val repo = FacturasRepository()
+            val resumen = runBlocking { repo.getResumen(database, "PA", FacturasFilter(search = "MATCH")) }
+
+            assertEquals(1, resumen.totalFacturas)
+            assertEquals(40.0, resumen.ventasNetas)
+        }
+
+    @Test
     fun `F04-04 Invoices query with search filter matches invoice code or customer`() =
         withDatabase {
             seedFacturaPA("f-search-1", code = "FAC-MATCH-01")

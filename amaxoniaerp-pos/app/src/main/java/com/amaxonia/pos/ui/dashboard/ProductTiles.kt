@@ -1,5 +1,28 @@
 package com.amaxonia.pos.ui.dashboard
 
+import coil.request.ImageRequest
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import kotlinx.coroutines.delay
+import com.amaxonia.pos.ui.common.components.pressScale
+import androidx.compose.ui.graphics.Color
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -46,12 +69,19 @@ fun ProductCard(
     onAddClick: () -> Unit,
     onQuantityClick: () -> Unit,
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val haptics = LocalHapticFeedback.current
     Card(
+        onClick = {
+            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            onAddClick()
+        },
+        interactionSource = interactionSource,
         shape = MaterialTheme.shapes.medium,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        modifier = Modifier.fillMaxWidth().height(240.dp),
+        modifier = Modifier.fillMaxWidth().height(240.dp).pressScale(interactionSource, pressedScale = TILE_PRESSED_SCALE),
     ) {
         Column(modifier = Modifier.padding(12.dp).fillMaxSize()) {
             ProductCardImage(product = product, modifier = Modifier.weight(1f))
@@ -145,12 +175,19 @@ fun ProductListRow(
     onAddClick: () -> Unit,
     onQuantityClick: () -> Unit,
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val haptics = LocalHapticFeedback.current
     Card(
+        onClick = {
+            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            onAddClick()
+        },
+        interactionSource = interactionSource,
         shape = MaterialTheme.shapes.medium,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().pressScale(interactionSource, pressedScale = ROW_PRESSED_SCALE),
     ) {
         Row(
             modifier =
@@ -248,8 +285,17 @@ private fun ProductImageContent(
     logImageLoad: Boolean,
 ) {
     if (!product.imageUrl.isNullOrBlank()) {
+        val context = LocalContext.current
+        val request =
+            remember(product.imageUrl) {
+                ImageRequest
+                    .Builder(context)
+                    .data(product.imageUrl)
+                    .crossfade(IMAGE_CROSSFADE_MS)
+                    .build()
+            }
         AsyncImage(
-            model = product.imageUrl,
+            model = request,
             contentDescription = product.name,
             modifier = Modifier.fillMaxSize(),
             onError =
@@ -281,33 +327,81 @@ private fun ProductTileActions(
     onAddClick: () -> Unit,
     onQuantityClick: () -> Unit,
 ) {
+    val quantitySource = remember { MutableInteractionSource() }
     IconButton(
         onClick = onQuantityClick,
+        interactionSource = quantitySource,
         modifier =
             Modifier
                 .size(40.dp)
-                .background(MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.shapes.small),
+                .pressScale(quantitySource, pressedScale = ACTION_PRESSED_SCALE)
+                .background(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.shapes.small),
     ) {
         Icon(
             Icons.Default.Edit,
             contentDescription = "Elegir cantidad",
-            tint = MaterialTheme.colorScheme.secondary,
+            tint = MaterialTheme.colorScheme.primary,
             modifier = Modifier.size(18.dp),
         )
     }
     Spacer(modifier = Modifier.width(8.dp))
+    AddToCartButton(onAddClick = onAddClick)
+}
+
+/**
+ * Botón "+" con confirmación visual: al tocarlo, el ícono cambia a un check verde por un
+ * instante (micro-animación) para que el cajero sepa que el producto entró al carrito.
+ */
+@Composable
+private fun AddToCartButton(onAddClick: () -> Unit) {
+    val addSource = remember { MutableInteractionSource() }
+    var confirmTick by remember { mutableIntStateOf(0) }
+    var showCheck by remember { mutableStateOf(false) }
+    LaunchedEffect(confirmTick) {
+        if (confirmTick > 0) {
+            showCheck = true
+            delay(ADD_CONFIRM_MS)
+            showCheck = false
+        }
+    }
+    val haptics = LocalHapticFeedback.current
+    val container by animateColorAsState(
+        targetValue = if (showCheck) ADD_CONFIRM_GREEN else MaterialTheme.colorScheme.primary,
+        animationSpec = tween(durationMillis = ADD_COLOR_MS),
+        label = "addButtonColor",
+    )
     IconButton(
-        onClick = onAddClick,
+        onClick = {
+            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            confirmTick++
+            onAddClick()
+        },
+        interactionSource = addSource,
         modifier =
             Modifier
                 .size(40.dp)
-                .background(MaterialTheme.colorScheme.primary, MaterialTheme.shapes.small),
+                .pressScale(addSource, pressedScale = ACTION_PRESSED_SCALE)
+                .background(container, MaterialTheme.shapes.small),
     ) {
-        Icon(
-            Icons.Default.Add,
-            contentDescription = "Agregar una unidad",
-            tint = PosPalette.FixedWhite,
-            modifier = Modifier.size(20.dp),
-        )
+        AnimatedContent(
+            targetState = showCheck,
+            transitionSpec = { (scaleIn() + fadeIn()) togetherWith (scaleOut() + fadeOut()) },
+            label = "addIcon",
+        ) { confirmed ->
+            Icon(
+                if (confirmed) Icons.Default.Check else Icons.Default.Add,
+                contentDescription = "Agregar una unidad",
+                tint = PosPalette.FixedWhite,
+                modifier = Modifier.size(20.dp),
+            )
+        }
     }
 }
+
+private const val TILE_PRESSED_SCALE = 0.97f
+private const val IMAGE_CROSSFADE_MS = 160
+private const val ROW_PRESSED_SCALE = 0.985f
+private const val ACTION_PRESSED_SCALE = 0.88f
+private const val ADD_CONFIRM_MS = 650L
+private const val ADD_COLOR_MS = 160
+private val ADD_CONFIRM_GREEN = Color(0xFF059669)

@@ -270,6 +270,70 @@ class TheFactoryHkaPayloadBuilderTest {
         assertEquals("001", payload.documento.datosTransaccion.puntoFacturacionFiscal)
     }
 
+    @Test
+    fun `linea al 7 por ciento envia tasa 01 con ITBMS sobre el neto`() {
+        val item = itemDe(lineaConItbms(piva = 7.0, neto = 9.30, conIva = 9.95))
+
+        assertEquals("01", item.tasaITBMS)
+        assertEquals("9.30", item.precioItem)
+        assertEquals("0.65", item.valorITBMS)
+        assertEquals("9.95", item.valorTotal)
+    }
+
+    @Test
+    fun `tasa no estandar derivada de precios redondeados no se envia como exento con ITBMS (DGI 2152)`() {
+        // POS: producto con iva = 0 y precio 0.50 / con ITBMS 0.54 → tasa derivada (0.04 / 0.50) = 8 %.
+        // Antes se enviaba tasaITBMS "00" (exento) con valorITBMS 0.04 y la DGI rechazaba con 2152.
+        val item = itemDe(lineaConItbms(piva = 8.0, neto = 0.50, conIva = 0.54))
+
+        assertEquals("01", item.tasaITBMS)
+        assertEquals("0.04", item.valorITBMS)
+        assertEquals("0.50", item.precioItem)
+        assertEquals("0.54", item.valorTotal)
+    }
+
+    @Test
+    fun `tasa derivada 6_98 por ciento cuadra con el 7 por ciento del catalogo`() {
+        // precio 0.43 / con ITBMS 0.46 → (0.03 / 0.43) = 6.98 %; antes caía en "00".
+        val item = itemDe(lineaConItbms(piva = 6.98, neto = 0.43, conIva = 0.46))
+
+        assertEquals("01", item.tasaITBMS)
+        assertEquals("0.03", item.valorITBMS)
+    }
+
+    @Test
+    fun `ITBMS que no cuadra con ninguna tasa DGI se rechaza antes de enviarlo al PAC`() {
+        // 8 % sobre 9.30 = 0.74; al 7 % la DGI espera 0.65 y al 10 % 0.93.
+        val ex =
+            runCatching { itemDe(lineaConItbms(piva = 8.0, neto = 9.30, conIva = 10.04)) }
+                .exceptionOrNull()
+
+        assertIs<FEValidacionException>(ex)
+        assertTrue(ex.message?.contains("Item 1 (P001)") == true, "debe identificar el item: ${ex.message}")
+        assertTrue(ex.message?.contains("8.00 %") == true, "debe mostrar la tasa guardada: ${ex.message}")
+    }
+
+    @Test
+    fun `linea exenta con ITBMS cero envia tasa 00`() {
+        val item = itemDe(lineaConItbms(piva = 0.0, neto = 5.00, conIva = 5.00))
+
+        assertEquals("00", item.tasaITBMS)
+        assertEquals("0.00", item.valorITBMS)
+    }
+
+    private fun itemDe(detalle: FEDetalleData): TheFactoryHkaItem =
+        builderFijo()
+            .build(context(totalFactura = detalle.totalConIva, detalles = listOf(detalle)))
+            .documento
+            .listaItems
+            .single()
+
+    private fun lineaConItbms(
+        piva: Double,
+        neto: Double,
+        conIva: Double,
+    ): FEDetalleData = buildFEDetalle(neto).copy(piva = piva, totalConIva = conIva)
+
     private fun builderFijo(): TheFactoryHkaPayloadBuilder =
         TheFactoryHkaPayloadBuilder(
             Clock.fixed(Instant.parse("2026-09-03T19:00:00Z"), ZoneId.of("America/Panama")),

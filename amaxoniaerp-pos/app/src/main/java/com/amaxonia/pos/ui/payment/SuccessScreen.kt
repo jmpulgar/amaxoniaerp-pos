@@ -1,5 +1,10 @@
 package com.amaxonia.pos.ui.payment
 
+import com.amaxonia.pos.ui.common.components.pressScale
+import com.amaxonia.pos.ui.common.components.PosGradientButton
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -48,8 +53,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.colorResource
-import com.amaxonia.pos.R
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
@@ -71,6 +74,18 @@ import kotlinx.coroutines.launch
 import java.util.Locale
 
 private val WIDE_CONTENT_MAX_WIDTH = 480.dp
+private const val SUCCESS_GLOW_STOP = 0.45f
+private const val SUMMARY_BG_ALPHA = 0.55f
+
+/** Verdes de confirmación (esmeralda), afinados para convivir con el índigo de la marca. */
+internal object SuccessPalette {
+    val accent = Color(0xFF10B981)
+    val accentDeep = Color(0xFF059669)
+    val content = Color(0xFF047857)
+    val container = Color(0xFFECFDF5)
+    val border = Color(0xFFA7F3D0)
+    val glow = Color(0xFFE3F8EE)
+}
 
 /** Fracciones genéricas de progreso usadas por las animaciones de esta pantalla. */
 private const val ANIMATION_START_FRACTION = 0f
@@ -128,14 +143,19 @@ fun SuccessScreen(
 
     Scaffold(
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
-        containerColor = colorResource(R.color.brand_gradient_start),
+        containerColor = MaterialTheme.colorScheme.background,
     ) { paddingValues ->
         Box(
             modifier =
                 Modifier
                     .fillMaxSize()
                     .padding(paddingValues)
-                    .statusBarsPadding()
+                    .background(
+                        Brush.verticalGradient(
+                            0f to SuccessPalette.glow,
+                            SUCCESS_GLOW_STOP to MaterialTheme.colorScheme.background,
+                        ),
+                    ).statusBarsPadding()
                     .navigationBarsPadding(),
             contentAlignment = Alignment.TopCenter,
         ) {
@@ -255,7 +275,7 @@ internal fun SuccessContent(
 
         Spacer(modifier = Modifier.height(20.dp))
 
-        // Botones de acción inferiores sobre el fondo azul
+        // Botones de acción inferiores
         Column(
             modifier =
                 Modifier
@@ -287,9 +307,10 @@ private fun SuccessMainCard(
     modifier: Modifier = Modifier,
 ) {
     Surface(
-        color = Color.White,
+        color = MaterialTheme.colorScheme.surface,
         shape = RoundedCornerShape(26.dp),
-        shadowElevation = 10.dp,
+        shadowElevation = 6.dp,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier =
             modifier
                 .fillMaxWidth()
@@ -370,14 +391,14 @@ private fun SuccessHeadline(
                     fontWeight = FontWeight.ExtraBold,
                     fontSize = 23.sp,
                 ),
-            color = MaterialTheme.colorScheme.secondary,
+            color = MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.Center,
         )
 
         Spacer(modifier = Modifier.height(6.dp))
 
         Text(
-            text = "NOTA : No olvides sonreír al cliente.",
+            text = "No olvides sonreírle al cliente.",
             style =
                 MaterialTheme.typography.bodySmall.copy(
                     fontWeight = FontWeight.SemiBold,
@@ -391,8 +412,8 @@ private fun SuccessHeadline(
             Spacer(modifier = Modifier.height(6.dp))
             Surface(
                 shape = RoundedCornerShape(8.dp),
-                color = MaterialTheme.colorScheme.secondaryContainer,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                color = SuccessPalette.container,
+                border = BorderStroke(1.dp, SuccessPalette.border),
             ) {
                 Text(
                     text = "Factura #${payload.codFactura}",
@@ -401,7 +422,7 @@ private fun SuccessHeadline(
                             fontWeight = FontWeight.Bold,
                             fontSize = 11.5.sp,
                         ),
-                    color = MaterialTheme.colorScheme.secondary,
+                    color = SuccessPalette.content,
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
                 )
             }
@@ -409,18 +430,19 @@ private fun SuccessHeadline(
     }
 }
 
-/** Recuadro azul oscuro con los detalles del método de pago y el cambio devuelto. */
+/** Resumen del cobro: método de pago y cambio (destacado en verde, con conteo ascendente). */
 @Composable
 private fun BluePaymentSummaryCard(
     payload: PaymentSuccessPayload,
     entranceProgress: Float,
 ) {
     val countFraction = rememberChangeCountFraction(changeDue = payload.changeDue)
+    val hasChange = payload.changeDue > 0.0
 
     Surface(
-        color = MaterialTheme.colorScheme.secondary,
-        shape = RoundedCornerShape(14.dp),
-        shadowElevation = 3.dp,
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = SUMMARY_BG_ALPHA),
+        shape = RoundedCornerShape(16.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier =
             Modifier
                 .fillMaxWidth()
@@ -431,97 +453,89 @@ private fun BluePaymentSummaryCard(
                 Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 14.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            val paymentMethod = payload.paymentMethodsLabel.ifBlank { "EFECTIVO" }.uppercase()
-            Text(
-                text = "Modo de pago : $paymentMethod",
-                style =
-                    MaterialTheme.typography.titleSmall.copy(
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 13.5.sp,
-                        letterSpacing = 0.4.sp,
-                    ),
-                color = Color.White,
-                textAlign = TextAlign.Center,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+            SummaryRow(
+                label = "Método de pago",
+                value = payload.paymentMethodsLabel.ifBlank { "Efectivo" },
             )
-
-            HorizontalDivider(
-                color = Color.White.copy(alpha = 0.28f),
-                thickness = 1.dp,
-                modifier = Modifier.fillMaxWidth(0.94f),
-            )
-
-            val hasChange = payload.changeDue > 0.0
-            val changeAmountText =
-                if (hasChange) {
-                    "$ ${Money.format(Money.fromDouble(payload.changeDue * countFraction))}"
-                } else {
-                    "$ 0.00"
-                }
-
-            Text(
-                text = "Cambio : $changeAmountText",
-                style =
-                    MaterialTheme.typography.titleMedium.copy(
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = 15.5.sp,
-                    ),
-                color = Color.White,
-                textAlign = TextAlign.Center,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-
-            if (payload.isMultiCurrency && payload.changeDueBs > 0.0) {
-                val changeBsFormatted =
-                    String.format(
-                        Locale.getDefault(),
-                        "%.2f",
-                        payload.changeDueBs * countFraction,
-                    )
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = "${payload.abrMonedaSecundaria} $changeBsFormatted",
-                    style =
-                        MaterialTheme.typography.labelMedium.copy(
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 12.sp,
-                        ),
-                    color = Color.White.copy(alpha = 0.88f),
-                    textAlign = TextAlign.Center,
+                    text = "Cambio",
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
                 )
-            } else if (payload.isMultiCurrency && payload.totalBs > 0.0 && !hasChange) {
-                val totalBsFormatted =
-                    String.format(
-                        Locale.getDefault(),
-                        "%.2f",
-                        payload.totalBs,
-                    )
                 Text(
-                    text = "Total: ${payload.abrMonedaSecundaria} $totalBsFormatted",
-                    style =
-                        MaterialTheme.typography.labelMedium.copy(
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 12.sp,
-                        ),
-                    color = Color.White.copy(alpha = 0.88f),
-                    textAlign = TextAlign.Center,
+                    text = "$ ${Money.format(Money.fromDouble(if (hasChange) payload.changeDue * countFraction else 0.0))}",
+                    style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.ExtraBold),
+                    color = if (hasChange) SuccessPalette.content else MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
                 )
             }
+            SecondaryCurrencyLine(payload = payload, hasChange = hasChange, countFraction = countFraction)
         }
     }
+}
+
+@Composable
+private fun SummaryRow(
+    label: String,
+    value: String,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f),
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.End,
+            modifier = Modifier.weight(1.4f),
+        )
+    }
+}
+
+/** Monto en moneda secundaria (multimoneda): cambio en Bs, o el total si no hubo cambio. */
+@Composable
+private fun SecondaryCurrencyLine(
+    payload: PaymentSuccessPayload,
+    hasChange: Boolean,
+    countFraction: Float,
+) {
+    val text =
+        when {
+            payload.isMultiCurrency && payload.changeDueBs > 0.0 ->
+                "${payload.abrMonedaSecundaria} " +
+                    String.format(Locale.getDefault(), "%.2f", payload.changeDueBs * countFraction)
+            payload.isMultiCurrency && payload.totalBs > 0.0 && !hasChange ->
+                "Total: ${payload.abrMonedaSecundaria} " +
+                    String.format(Locale.getDefault(), "%.2f", payload.totalBs)
+            else -> null
+        } ?: return
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.End,
+        modifier = Modifier.fillMaxWidth(),
+    )
 }
 
 /** Tarjeta de carga mientras se confirma la factura. */
 @Composable
 private fun LoadingConfirmationCard() {
     Surface(
-        color = Color.White,
+        color = MaterialTheme.colorScheme.surface,
         shape = RoundedCornerShape(26.dp),
-        shadowElevation = 8.dp,
+        shadowElevation = 6.dp,
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(
@@ -544,13 +558,13 @@ private fun LoadingConfirmationCard() {
                     MaterialTheme.typography.bodyMedium.copy(
                         fontWeight = FontWeight.SemiBold,
                     ),
-                color = Color(0xFF475569),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
 }
 
-/** Botón de Imprimir Recibo con borde blanco y fondo translúcido sobre el fondo azul. */
+/** Imprimir recibo: botón secundario con borde índigo. */
 @Composable
 private fun PrintReceiptButton(
     isPrinting: Boolean,
@@ -558,89 +572,68 @@ private fun PrintReceiptButton(
     entranceProgress: Float,
     modifier: Modifier = Modifier,
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
     OutlinedButton(
         onClick = onPrintReceipt,
         enabled = !isPrinting,
+        interactionSource = interactionSource,
         modifier =
             modifier
                 .fillMaxWidth()
                 .height(52.dp)
-                .entrance(entranceProgress),
-        shape = RoundedCornerShape(12.dp),
-        border = BorderStroke(1.5.dp, Color.White),
+                .entrance(entranceProgress)
+                .pressScale(interactionSource),
+        shape = RoundedCornerShape(16.dp),
+        border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary),
         colors =
             ButtonDefaults.outlinedButtonColors(
-                containerColor = Color.White.copy(alpha = 0.08f),
-                contentColor = Color.White,
-                disabledContentColor = Color.White.copy(alpha = 0.6f),
+                containerColor = MaterialTheme.colorScheme.surface,
+                contentColor = MaterialTheme.colorScheme.primary,
             ),
     ) {
         if (isPrinting) {
             CircularProgressIndicator(
-                color = Color.White,
+                color = MaterialTheme.colorScheme.primary,
                 strokeWidth = 2.dp,
                 modifier = Modifier.size(18.dp),
             )
             Spacer(modifier = Modifier.width(8.dp))
-            Text(
-                text = "IMPRIMIENDO...",
-                fontWeight = FontWeight.Bold,
-                style = MaterialTheme.typography.labelLarge.copy(letterSpacing = 0.6.sp),
-                color = Color.White,
-            )
+            Text(text = "Imprimiendo…", fontWeight = FontWeight.Bold)
         } else {
-            Icon(
-                imageVector = Icons.Default.Print,
-                contentDescription = null,
-                tint = Color.White,
-                modifier = Modifier.size(19.dp),
-            )
+            Icon(imageVector = Icons.Default.Print, contentDescription = null, modifier = Modifier.size(19.dp))
             Spacer(modifier = Modifier.width(8.dp))
-            Text(
-                text = "IMPRIMIR RECIBO",
-                fontWeight = FontWeight.Bold,
-                style = MaterialTheme.typography.labelLarge.copy(letterSpacing = 0.6.sp),
-                color = Color.White,
-            )
+            Text(text = "Imprimir recibo", fontWeight = FontWeight.Bold)
         }
     }
 }
 
-/** Botón blanco sólido de Siguiente Venta / Nueva Orden sobre el fondo azul. */
+/** Siguiente venta: acción principal, botón sólido en el índigo de la marca. */
 @Composable
 private fun NextOrderButton(
     onNextOrder: () -> Unit,
     entranceProgress: Float,
     modifier: Modifier = Modifier,
 ) {
-    Button(
+    PosGradientButton(
         onClick = onNextOrder,
+        shape = RoundedCornerShape(16.dp),
         modifier =
             modifier
                 .fillMaxWidth()
-                .height(54.dp)
+                .height(56.dp)
                 .entrance(entranceProgress),
-        shape = RoundedCornerShape(12.dp),
-        colors =
-            ButtonDefaults.buttonColors(
-                containerColor = Color.White,
-                contentColor = MaterialTheme.colorScheme.secondary,
-            ),
-        elevation = ButtonDefaults.buttonElevation(defaultElevation = 4.dp, pressedElevation = 8.dp),
     ) {
         Text(
-            text = "SIGUIENTE VENTA",
-            color = MaterialTheme.colorScheme.secondary,
+            text = "Siguiente venta",
             fontWeight = FontWeight.ExtraBold,
-            style = MaterialTheme.typography.titleSmall.copy(letterSpacing = 0.8.sp),
+            style = MaterialTheme.typography.titleMedium,
             maxLines = 1,
         )
         Spacer(modifier = Modifier.width(8.dp))
         Icon(
             imageVector = Icons.AutoMirrored.Filled.ArrowForward,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.secondary,
-            modifier = Modifier.size(19.dp),
+            modifier = Modifier.size(20.dp),
         )
     }
 }

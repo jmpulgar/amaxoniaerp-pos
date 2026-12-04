@@ -41,6 +41,9 @@ class ClientsRepositoryTest {
     fun tearDown() {
         transaction(database) {
             exec("DROP TABLE IF EXISTS parametros_generales")
+            listOf("factura", "caja_nueva", "caja_nueva_detalle", "caja_forma_pago").forEach {
+                exec("DROP TABLE IF EXISTS $it")
+            }
             SchemaUtils.drop(SucursalTable, VendedorTable, ClientsTable)
         }
     }
@@ -148,6 +151,87 @@ class ClientsRepositoryTest {
             assertEquals(1, filtered.first.size)
             assertEquals("client-credit", filtered.first.first().id)
             assertEquals(10, filtered.first.first().idSucursal)
+        }
+
+    @Test
+    fun `listClients calcula el saldo igual que la consulta legacy con COALESCE`() =
+        runBlocking {
+            transaction(database) {
+                exec("CREATE TABLE factura (id_factura VARCHAR(36) PRIMARY KEY, id_cliente VARCHAR(36))")
+                exec(
+                    "CREATE TABLE caja_nueva (caja_id VARCHAR(36) PRIMARY KEY, id_factura VARCHAR(36), " +
+                        "id_cliente VARCHAR(36), monto DECIMAL(10,2), status VARCHAR(20), comprobante VARCHAR(20))",
+                )
+                exec(
+                    "CREATE TABLE caja_nueva_detalle (caja_detalle_id INT PRIMARY KEY, caja_id VARCHAR(36), " +
+                        "id_forma_pago INT, monto DECIMAL(10,2))",
+                )
+                exec("CREATE TABLE caja_forma_pago (id_forma_pago INT PRIMARY KEY, siglas VARCHAR(20))")
+                exec("INSERT INTO caja_forma_pago VALUES (1, 'EF'), (2, 'CREDITO'), (3, NULL)")
+                exec(
+                    "INSERT INTO factura VALUES ('f1', 'client-credit'), ('f2', NULL), ('f3', 'client-cash'), " +
+                        "('f4', 'client-credit'), ('f5', 'otro')",
+                )
+                exec(
+                    "INSERT INTO caja_nueva VALUES " +
+                        // Factura del cliente con abono en efectivo, abono a crédito (no resta) y forma sin siglas.
+                        "('c1', 'f1', 'otro', 100.00, 'Pendiente', 'FACT'), " +
+                        // Factura sin cliente: cae a caja_nueva.id_cliente.
+                        "('c2', 'f2', 'client-credit', 40.00, 'Pendiente', 'FACT'), " +
+                        // Sin factura: cliente de caja_nueva.
+                        "('c3', NULL, 'client-cash', 25.50, 'Pendiente', 'FACT'), " +
+                        // Factura de otro cliente aunque caja_nueva diga client-cash: no cuenta para client-cash.
+                        "('c4', 'f5', 'client-cash', 70.00, 'Pendiente', 'FACT'), " +
+                        // Pagada / otro comprobante / monto nulo: no suman.
+                        "('c5', 'f4', 'client-credit', 10.00, 'Pagada', 'FACT'), " +
+                        "('c6', 'f4', 'client-credit', 10.00, 'Pendiente', 'ICC'), " +
+                        "('c7', 'f3', 'client-cash', NULL, 'Pendiente', 'FACT'), " +
+                        // Factura sin fila en factura: cliente de caja_nueva.
+                        "('c8', 'f-inexistente', 'client-generic', 12.00, 'Pendiente', 'FACT')",
+                )
+                exec(
+                    "INSERT INTO caja_nueva_detalle VALUES (1, 'c1', 1, 30.00), (2, 'c1', 2, 50.00), " +
+                        "(3, 'c1', 3, 5.00), (4, 'c2', 1, 40.00), (5, 'c3', 99, 0.50)",
+                )
+            }
+
+            val ids = listOf("client-credit", "client-cash", "client-generic")
+            val legacy =
+                transaction(database) {
+                    val inClause = ids.joinToString(",") { "'$it'" }
+                    exec(
+                        """
+                        SELECT COALESCE(f.id_cliente, c.id_cliente) AS client_id,
+                               SUM(c.monto - COALESCE(payments.total_paid, 0)) AS saldo
+                        FROM caja_nueva c
+                        LEFT JOIN (
+                            SELECT cd.caja_id, SUM(cd.monto) AS total_paid
+                            FROM caja_nueva_detalle cd
+                            LEFT JOIN caja_forma_pago fp ON cd.id_forma_pago = fp.id_forma_pago
+                            WHERE fp.siglas NOT IN ('CREDITO','CRED','CXC') OR fp.siglas IS NULL
+                            GROUP BY cd.caja_id
+                        ) payments ON payments.caja_id = c.caja_id
+                        LEFT JOIN factura f ON f.id_factura = c.id_factura
+                        WHERE c.status = 'Pendiente' AND c.comprobante LIKE 'FACT'
+                          AND COALESCE(f.id_cliente, c.id_cliente) IN ($inClause)
+                        GROUP BY COALESCE(f.id_cliente, c.id_cliente)
+                        """.trimIndent(),
+                    ) { rs ->
+                        buildMap { while (rs.next()) put(rs.getString("client_id"), rs.getDouble("saldo")) }
+                    }.orEmpty()
+                }
+
+            val listed =
+                repository
+                    .listClients(database, limit = 10, offset = 0, search = null, includeTotal = false)
+                    .first
+                    .associate { it.id to it.saldo }
+
+            // c1: 100 - (30 + 5) = 65 ; c2: 40 - 40 = 0  →  client-credit 65
+            // c3: 25.50 - 0.50 = 25 (forma sin fila cuenta como abono) ; c7 nulo  →  client-cash 25
+            // c8: 12 sin factura real  →  client-generic 12
+            assertEquals(mapOf("client-credit" to 65.0, "client-cash" to 25.0, "client-generic" to 12.0), legacy)
+            ids.forEach { id -> assertEquals(legacy[id] ?: 0.0, listed.getValue(id)) }
         }
 
     @Test

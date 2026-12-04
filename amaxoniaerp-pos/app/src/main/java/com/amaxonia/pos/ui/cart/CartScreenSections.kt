@@ -430,29 +430,31 @@ private fun CartItemsList(
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         items(state.displayItems, key = { it.id }) { displayItem ->
-            when (displayItem) {
-                is ItemCarrito.ProductoIndividual -> {
-                    val item = displayItem.item
-                    CartItemRow(
-                        item = item,
-                        imageUrl = viewModel.getProductImageUrl(item.product.photoUrl),
-                        actions = buildCartItemActions(item, viewModel, onStartEdit),
-                        allowEditPrice = state.allowEditPrices,
-                        allowDiscount = state.allowDiscounts,
-                    )
-                }
-                is ItemCarrito.PromocionAgrupada -> {
-                    PromotionCartGroup(
-                        group = displayItem,
-                        onRemove = {
-                            viewModel.onAction(CartUiAction.RemovePromotion(displayItem.promocionId))
-                        },
-                        onQuantityChange = { times ->
-                            viewModel.onAction(
-                                CartUiAction.UpdatePromotionQuantity(displayItem.promocionId, times),
-                            )
-                        },
-                    )
+            Box(modifier = Modifier.animateItem()) {
+                when (displayItem) {
+                    is ItemCarrito.ProductoIndividual -> {
+                        val item = displayItem.item
+                        CartItemRow(
+                            item = item,
+                            imageUrl = viewModel.getProductImageUrl(item.product.photoUrl),
+                            actions = buildCartItemActions(item, viewModel, onStartEdit),
+                            allowEditPrice = state.allowEditPrices,
+                            allowDiscount = state.allowDiscounts,
+                        )
+                    }
+                    is ItemCarrito.PromocionAgrupada -> {
+                        PromotionCartGroup(
+                            group = displayItem,
+                            onRemove = {
+                                viewModel.onAction(CartUiAction.RemovePromotion(displayItem.promocionId))
+                            },
+                            onQuantityChange = { times ->
+                                viewModel.onAction(
+                                    CartUiAction.UpdatePromotionQuantity(displayItem.promocionId, times),
+                                )
+                            },
+                        )
+                    }
                 }
             }
         }

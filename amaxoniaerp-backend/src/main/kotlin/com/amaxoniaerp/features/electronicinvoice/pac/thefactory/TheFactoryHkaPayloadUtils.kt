@@ -27,6 +27,55 @@ internal fun mapTasaITBMS(piva: Double): String =
         else -> "00"
     }
 
+/** Catálogo DGI de tasas ITBMS (código → porcentaje), en orden de preferencia. */
+private val TASAS_ITBMS_DGI: List<Pair<String, BigDecimal>> =
+    listOf(
+        "00" to BigDecimal.ZERO,
+        "01" to BigDecimal.valueOf(ITBMS_RATE_7),
+        "02" to BigDecimal.valueOf(ITBMS_RATE_10),
+        "03" to BigDecimal.valueOf(ITBMS_RATE_15),
+    )
+
+/** Tolerancia DGI entre el ITBMS informado y round(precioItem × tasa, 2). */
+private val ITBMS_TOLERANCIA: BigDecimal = BigDecimal("0.01")
+private val CIEN: BigDecimal = BigDecimal.valueOf(100)
+
+/**
+ * Código de tasa ITBMS que la DGI aceptará para el ítem (regla 2152:
+ * `valorITBMS == round(precioItem × tasa, 2)` con tolerancia de 0.01).
+ *
+ * Se prueba primero la tasa registrada en la línea ([piva] → [mapTasaITBMS]) y
+ * luego el resto del catálogo. Así una tasa no estándar guardada en el detalle
+ * (p. ej. 6.99 % u 8 % derivada de precios con ITBMS redondeados en el POS,
+ * que antes caía en "00" exento con ITBMS > 0) se corrige a la tasa real
+ * cuando los montos cuadran con ella.
+ *
+ * @return el código, o `null` si el ITBMS de la línea no corresponde a
+ *   ninguna tasa del catálogo (los montos de la venta son inválidos).
+ */
+internal fun resolveTasaITBMS(
+    piva: Double,
+    precioItem: BigDecimal,
+    valorITBMS: BigDecimal,
+): String? {
+    val registrada = mapTasaITBMS(piva)
+    val candidatas = TASAS_ITBMS_DGI.sortedByDescending { (codigo, _) -> codigo == registrada }
+    return candidatas
+        .firstOrNull { (_, tasa) -> itbmsCuadraConTasa(precioItem, valorITBMS, tasa) }
+        ?.first
+}
+
+private fun itbmsCuadraConTasa(
+    precioItem: BigDecimal,
+    valorITBMS: BigDecimal,
+    tasa: BigDecimal,
+): Boolean {
+    // Exento: el ITBMS debe ser exactamente cero (no se aplica tolerancia).
+    if (tasa.signum() == 0) return valorITBMS.signum() == 0
+    val esperado = precioItem.multiply(tasa).divide(CIEN, 2, RoundingMode.HALF_UP)
+    return esperado.subtract(valorITBMS).abs() <= ITBMS_TOLERANCIA
+}
+
 private fun isApprox(
     a: Double,
     b: Double,

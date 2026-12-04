@@ -5,9 +5,11 @@ import com.amaxoniaerp.features.items.domain.PriceLevel
 import com.amaxoniaerp.features.items.domain.Product
 import com.amaxoniaerp.features.sync.domain.PriceLevelSyncDto
 import com.amaxoniaerp.features.sync.domain.ProductSyncDto
+import org.jetbrains.exposed.sql.Key
 import org.jetbrains.exposed.sql.ResultRow
 import org.jetbrains.exposed.sql.transactions.TransactionManager
 import java.math.BigDecimal
+import kotlin.math.abs
 
 private const val PERCENT_BASE = 100.0
 
@@ -84,7 +86,7 @@ internal fun mapRowToProduct(
         brand = resolvedBrandId.toString(),
         line = resolvedLineId.toString(),
         isExempt = isExempt,
-        taxRate = storedTaxRate,
+        taxRate = effectiveTaxRate(row, table, storedTaxRate, isExempt, countryCode),
         costActual = row[table.costoActual].toDouble(),
         costAverage = row[table.costoPromedio].toDouble(),
         costPrevious = row[table.costoAnterior].toDouble(),
@@ -256,6 +258,57 @@ private fun isExemptRow(
     return storedTaxRate <= 0.0 && !hasTaxInPrices
 }
 
+/** Tasas legales por país (en orden de preferencia ante empates de redondeo). */
+private val LEGAL_TAX_RATES_PA = listOf(7.0, 10.0, 15.0)
+private val LEGAL_TAX_RATES_VE = listOf(16.0, 8.0, 31.0)
+private const val CENTS = 100.0
+private const val PRICE_MATCH_TOLERANCE = 0.011
+
+/**
+ * Tasa que se envía al POS. Si `iva` está en 0 pero los precios traen impuesto (artículo no exento
+ * sin tasa cargada), se infiere la tasa legal del país que reproduce `coniva` desde `precio` en
+ * todos los niveles. Antes el POS la derivaba de los precios redondeados (0.50 → 0.54 = "8 %"),
+ * una tasa ilegal que The Factory HKA rechaza (2152: monto del ITBMS del ítem inválido).
+ */
+private fun effectiveTaxRate(
+    row: ResultRow,
+    table: BaseItemsTable,
+    storedTaxRate: Double,
+    isExempt: Boolean,
+    countryCode: String,
+): Double {
+    if (isExempt || storedTaxRate > 0.0) return storedTaxRate
+    val levels =
+        listOf(
+            row[table.precio1].toDouble() to row[table.coniva1].toDouble(),
+            row[table.precio2].toDouble() to row[table.coniva2].toDouble(),
+            row[table.precio3].toDouble() to row[table.coniva3].toDouble(),
+            row[table.precio4].toDouble() to row[table.coniva4].toDouble(),
+            row[table.precio5].toDouble() to row[table.coniva5].toDouble(),
+        ).filter { (price, withTax) -> price > 0.0 && withTax > price }
+    return inferLegalTaxRate(levels, countryCode) ?: storedTaxRate
+}
+
+/** Tasa legal coherente con todos los niveles; si ninguna cuadra exacto, la más cercana a la derivada. */
+internal fun inferLegalTaxRate(
+    levels: List<Pair<Double, Double>>,
+    countryCode: String,
+): Double? {
+    if (levels.isEmpty()) return null
+    val candidates = if (countryCode.equals("VE", ignoreCase = true)) LEGAL_TAX_RATES_VE else LEGAL_TAX_RATES_PA
+    val exact =
+        candidates.firstOrNull { rate ->
+            levels.all { (price, withTax) ->
+                abs(Math.round(price * (1.0 + rate / PERCENT_BASE) * CENTS) / CENTS - withTax) <= PRICE_MATCH_TOLERANCE
+            }
+        }
+    if (exact != null) return exact
+    // El nivel de mayor precio es el que menos sufre el redondeo a centavos.
+    val (price, withTax) = levels.maxBy { it.first }
+    val derived = (withTax - price) / price * PERCENT_BASE
+    return candidates.minBy { abs(it - derived) }
+}
+
 private fun pricePlusTaxOrExempt(
     isExempt: Boolean,
     price: Double,
@@ -273,12 +326,22 @@ private fun unitPriceWithTax(
         unitPrice * (1.0 + (storedTaxRate / PERCENT_BASE))
     }
 
+/**
+ * Memo `cod_linea → marca` por transacción: el mapeo corre por fila (manifest/bootstrap del sync recorren
+ * todo el catálogo) y sin memo cada producto sin `marca_id` disparaba su propio SELECT a `linea`.
+ */
+private val brandByLineKey = Key<MutableMap<Int, Int>>()
+
 private fun resolveBrandIdByLineId(lineId: Int): Int {
     if (lineId <= 0) return 0
-    val sql = "SELECT marca FROM linea WHERE cod_linea = $lineId LIMIT 1"
-    return TransactionManager.current().exec(sql) { rs ->
-        if (rs.next()) rs.getInt("marca") else 0
-    } ?: 0
+    val tx = TransactionManager.current()
+    val memo = tx.getOrCreate(brandByLineKey) { HashMap() }
+    return memo.getOrPut(lineId) {
+        val sql = "SELECT marca FROM linea WHERE cod_linea = $lineId LIMIT 1"
+        tx.exec(sql) { rs ->
+            if (rs.next()) rs.getInt("marca") else 0
+        } ?: 0
+    }
 }
 
 internal fun stockByWarehouseSql(itemId: Int): String =

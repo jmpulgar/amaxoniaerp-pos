@@ -1,5 +1,19 @@
 package com.amaxonia.pos.ui.dashboard
 
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.AnimatedVisibility
+import com.amaxonia.pos.ui.common.components.pressScale
+import androidx.compose.material3.ripple
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.animateColorAsState
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -1178,14 +1192,32 @@ fun DashboardScreen(
                         }
                     }
 
-                    // Botón flotante del carrito
-                    if (state.cartItemCount > 0) {
+                    // Botón flotante del carrito: entra deslizándose y da un pequeño "salto" en cada
+                    // producto agregado, para confirmar la acción sin mirar el carrito.
+                    val cartBump = remember { Animatable(1f) }
+                    LaunchedEffect(state.cartItemCount) {
+                        if (state.cartItemCount > 0) {
+                            cartBump.animateTo(CART_BUMP_SCALE, tween(durationMillis = CART_BUMP_UP_MS))
+                            cartBump.animateTo(
+                                1f,
+                                spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+                            )
+                        }
+                    }
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = state.cartItemCount > 0,
+                        enter = slideInVertically { it } + fadeIn(),
+                        exit = slideOutVertically { it } + fadeOut(),
+                        modifier = Modifier.align(Alignment.BottomCenter),
+                    ) {
                         PosGradientButton(
                             onClick = { viewModel.onAction(DashboardSaleUiAction.Checkout) },
                             modifier =
                                 Modifier
-                                    .align(Alignment.BottomCenter)
-                                    .padding(16.dp)
+                                    .graphicsLayer {
+                                        scaleX = cartBump.value
+                                        scaleY = cartBump.value
+                                    }.padding(16.dp)
                                     .widthIn(max = 560.dp)
                                     .fillMaxWidth()
                                     .height(56.dp),
@@ -1304,15 +1336,30 @@ private fun BottomPillItem(
     icon: ImageVector,
     label: String,
 ) {
-    val bg = if (selected) MaterialTheme.colorScheme.secondaryContainer else PosPalette.Transparent
-    val tint = if (selected) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.outline
+    // Seleccionado: píldora sólida en el índigo principal de la marca; el cambio se anima.
+    val primary = MaterialTheme.colorScheme.primary
+    val bg by animateColorAsState(
+        targetValue = if (selected) primary else PosPalette.Transparent,
+        animationSpec = tween(durationMillis = PILL_ANIM_MS),
+        label = "pillBg",
+    )
+    val tint by animateColorAsState(
+        targetValue = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+        animationSpec = tween(durationMillis = PILL_ANIM_MS),
+        label = "pillTint",
+    )
+    val interactionSource = remember { MutableInteractionSource() }
 
     Surface(
         color = bg,
         shape = PosExtraShapes.Pill,
+        modifier = Modifier.pressScale(interactionSource, pressedScale = PILL_PRESSED_SCALE),
     ) {
         Column(
-            modifier = Modifier.clickable(onClick = onClick).padding(horizontal = 18.dp, vertical = 6.dp),
+            modifier =
+                Modifier
+                    .clickable(interactionSource = interactionSource, indication = ripple(), onClick = onClick)
+                    .padding(horizontal = 18.dp, vertical = 6.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Icon(icon, contentDescription = label, tint = tint, modifier = Modifier.size(24.dp))
@@ -1326,6 +1373,11 @@ private fun BottomPillItem(
         }
     }
 }
+
+private const val PILL_ANIM_MS = 220
+private const val CART_BUMP_SCALE = 1.04f
+private const val CART_BUMP_UP_MS = 90
+private const val PILL_PRESSED_SCALE = 0.92f
 
 internal fun sanitizeQuantityInput(value: String): String =
     value

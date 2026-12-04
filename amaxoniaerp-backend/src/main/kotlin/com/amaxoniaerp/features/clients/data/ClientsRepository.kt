@@ -1,5 +1,6 @@
 package com.amaxoniaerp.features.clients.data
 
+import com.amaxoniaerp.core.database.LegacySql.execQuery
 import com.amaxoniaerp.core.database.dbQuery
 import com.amaxoniaerp.core.time.BusinessClock
 import com.amaxoniaerp.features.caja.data.SucursalTable
@@ -40,6 +41,12 @@ private const val DEFAULT_PANAMA_COUNTRY_ID = 170
 private const val DEFAULT_ACCOUNT_NUMBER = "1.10.11.001."
 private const val DEFAULT_VENDOR_CODE = "1"
 private const val DEFAULT_ZONE_CODE = "1"
+
+/** Saldo de una fila CxC `c`: monto menos abonos no crédito (misma regla que cobranza). */
+private const val CXC_SALDO_EXPR =
+    "c.monto - COALESCE((SELECT SUM(cd.monto) FROM caja_nueva_detalle cd " +
+        "LEFT JOIN caja_forma_pago fp ON cd.id_forma_pago = fp.id_forma_pago " +
+        "WHERE cd.caja_id = c.caja_id AND (fp.siglas NOT IN ('CREDITO','CRED','CXC') OR fp.siglas IS NULL)), 0)"
 private const val DEFAULT_ENTITY_CODE = "1"
 private const val DEFAULT_ZERO_AMOUNT_STRING = "0.00"
 private const val DEFAULT_FOREIGN_AUTH_TYPE = "01"
@@ -641,38 +648,46 @@ class ClientsRepository : ClientLookupStore {
         return (maxCode + 1).toString().padStart(CLIENT_CODE_LENGTH, '0')
     }
 
+    /**
+     * Saldo pendiente (CxC `FACT` en `Pendiente` menos abonos no crédito) de los clientes de la
+     * página. El cliente de cada CxC es `COALESCE(f.id_cliente, c.id_cliente)`; la consulta lo
+     * parte en dos ramas que usan los índices por cliente (`factura.id_cliente`,
+     * `caja_nueva.id_cliente`) y calcula los abonos con una subconsulta por `caja_id`
+     * (índice). Antes agregaba TODO `caja_nueva_detalle` en una tabla derivada y filtraba por
+     * `COALESCE(...) IN (...)`, recorriendo `caja_nueva` completa en cada página de clientes.
+     */
     private fun getBalancesForClients(clientIds: List<String>): Map<String, Double> {
         if (clientIds.isEmpty()) return emptyMap()
-        val inClause = clientIds.joinToString(",") { "'$it'" }
+        val placeholders = clientIds.joinToString(",") { "?" }
         val sql =
             """
-            SELECT 
-                COALESCE(f.id_cliente, c.id_cliente) AS client_id,
-                SUM(c.monto - COALESCE(payments.total_paid, 0)) AS saldo
-            FROM caja_nueva c
-            LEFT JOIN (
-                SELECT cd.caja_id, SUM(cd.monto) AS total_paid
-                FROM caja_nueva_detalle cd
-                LEFT JOIN caja_forma_pago fp ON cd.id_forma_pago = fp.id_forma_pago
-                WHERE fp.siglas NOT IN ('CREDITO','CRED','CXC') OR fp.siglas IS NULL
-                GROUP BY cd.caja_id
-            ) payments ON payments.caja_id = c.caja_id
-            LEFT JOIN factura f ON f.id_factura = c.id_factura
-            WHERE c.status = 'Pendiente'
-              AND c.comprobante LIKE 'FACT'
-              AND COALESCE(f.id_cliente, c.id_cliente) IN ($inClause)
-            GROUP BY COALESCE(f.id_cliente, c.id_cliente)
+            SELECT client_id, SUM(saldo) AS saldo
+            FROM (
+                SELECT f.id_cliente AS client_id, ($CXC_SALDO_EXPR) AS saldo
+                FROM factura f
+                JOIN caja_nueva c ON c.id_factura = f.id_factura
+                WHERE f.id_cliente IN ($placeholders)
+                  AND c.status = 'Pendiente'
+                  AND c.comprobante LIKE 'FACT'
+                UNION ALL
+                SELECT c.id_cliente AS client_id, ($CXC_SALDO_EXPR) AS saldo
+                FROM caja_nueva c
+                LEFT JOIN factura f ON f.id_factura = c.id_factura
+                WHERE c.id_cliente IN ($placeholders)
+                  AND c.status = 'Pendiente'
+                  AND c.comprobante LIKE 'FACT'
+                  AND f.id_cliente IS NULL
+            ) cxc
+            GROUP BY client_id
             """.trimIndent()
         val balances = mutableMapOf<String, Double>()
         runCatching {
-            TransactionManager.current().exec(sql) { rs ->
-                while (rs.next()) {
-                    val cid = rs.getString("client_id")
-                    val saldo = rs.getDouble("saldo")
-                    if (cid != null) {
-                        balances[cid] = saldo
-                    }
-                }
+            TransactionManager.current().execQuery(sql, clientIds + clientIds) { rs ->
+                rs.getString("client_id") to rs.getDouble("saldo")
+            }
+        }.getOrNull()?.forEach { (cid, saldo) ->
+            if (cid != null) {
+                balances[cid] = saldo
             }
         }
         return balances

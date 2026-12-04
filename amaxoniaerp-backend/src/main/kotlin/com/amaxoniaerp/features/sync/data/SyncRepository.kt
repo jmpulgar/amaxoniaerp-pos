@@ -114,11 +114,17 @@ class SyncRepository(
                     .toList()
 
             val hasMore = rows.size > limit
+            val page = rows.take(limit)
+            val keys =
+                page.map { row ->
+                    SyncEntityType.entries.first { it.wire == row[CatalogChangesTable.entityType] } to
+                        row[CatalogChangesTable.entityId]
+                }
+            val hydratedPage = hydrator.hydrateAll(keys, countryCode, scope)
             val changes =
-                rows.take(limit).map { row ->
-                    val type = SyncEntityType.entries.first { it.wire == row[CatalogChangesTable.entityType] }
-                    val entityId = row[CatalogChangesTable.entityId]
-                    val hydrated = hydrator.hydrate(type, entityId, countryCode, scope)
+                page.mapIndexed { index, row ->
+                    val (type, entityId) = keys[index]
+                    val hydrated = hydratedPage[index]
                     DeltaChangeDto(
                         changeId = row[CatalogChangesTable.changeId],
                         entityType = type.wire,

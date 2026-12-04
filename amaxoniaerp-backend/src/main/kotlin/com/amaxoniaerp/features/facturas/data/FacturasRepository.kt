@@ -13,6 +13,7 @@ import com.amaxoniaerp.features.mesas.data.CuentaMesaTable
 import com.amaxoniaerp.features.mesas.data.SesionMesaTable
 import com.amaxoniaerp.features.mesas.domain.EstadoSesionMesa
 import com.amaxoniaerp.features.sales.data.SalesFacturaDetalleTable
+import org.jetbrains.exposed.sql.Column
 import org.jetbrains.exposed.sql.Database
 import org.jetbrains.exposed.sql.JoinType
 import org.jetbrains.exposed.sql.Query
@@ -99,15 +100,27 @@ class FacturasRepository {
     ): Pair<List<FacturaSummary>, Long> =
         dbQuery(database) {
             val tabla = FacturasTableFactory.forCountry(countryCode)
+            // `qr` (mediumtext, PA) no se usa en el listado: no se arrastra al filesort ni a la red.
+            val listColumns =
+                tabla.columns.filterNot { tabla is FacturasTablePA && it == tabla.qr } +
+                    FacturasClientesTable.columns +
+                    EstatusTable.columns
             val query =
                 tabla
                     .join(FacturasClientesTable, JoinType.LEFT, tabla.idCliente, FacturasClientesTable.idCliente)
                     .join(EstatusTable, JoinType.LEFT, tabla.codEstatus, EstatusTable.codEstatus)
-                    .selectAll()
+                    .select(listColumns)
 
             query.applyInvoiceFilters(tabla, filter)
 
-            val total = query.count()
+            // Sin búsqueda los LEFT JOIN (por PK de clientes/estatus, a lo sumo una fila) no cambian
+            // el conteo: se cuenta sólo sobre factura y MySQL se ahorra dos lookups por fila.
+            val total =
+                if (filter.search.isNullOrBlank()) {
+                    tabla.selectAll().also { it.applyInvoiceFilters(tabla, filter) }.count()
+                } else {
+                    query.count()
+                }
             val data =
                 query
                     .orderBy(tabla.fechaCreacion to SortOrder.DESC, tabla.idFactura to SortOrder.DESC)
@@ -184,15 +197,31 @@ class FacturasRepository {
     ): FacturasResumen =
         dbQuery(database) {
             val tabla = FacturasTableFactory.forCountry(countryCode)
-            val query =
-                tabla
-                    .join(EstatusTable, JoinType.LEFT, tabla.codEstatus, EstatusTable.codEstatus)
-                    .selectAll()
+            // Sólo las columnas que usa el cálculo: sin `cufe`/`qr` (mediumtext) ni el resto de la
+            // fila de factura por cada venta del período.
+            // La búsqueda filtra también por nombre/RIF del cliente: sin este LEFT JOIN (por PK, a lo
+            // sumo una fila) MySQL responde "Unknown column" cuando el POS envía `search`.
+            val base = tabla.join(EstatusTable, JoinType.LEFT, tabla.codEstatus, EstatusTable.codEstatus)
+            val source =
+                if (filter.search.isNullOrBlank()) {
+                    base
+                } else {
+                    base.join(FacturasClientesTable, JoinType.LEFT, tabla.idCliente, FacturasClientesTable.idCliente)
+                }
+            val query = source.select(resumenColumns(tabla))
             query.applyInvoiceFilters(tabla, filter)
             val rows = query.toList()
 
             buildFacturasResumen(rows, tabla)
         }
+
+    private fun resumenColumns(tabla: BaseFacturasTable): List<Column<*>> =
+        listOf(tabla.codEstatus, tabla.totalTotalFactura, tabla.totalizarTotalGeneral, EstatusTable.descripcion) +
+            if (tabla is FacturasTableVE) {
+                listOf(tabla.tasa, tabla.totalRef, tabla.abrMonedaSecundaria, tabla.abrMonedaBase)
+            } else {
+                emptyList()
+            }
 
     private fun Query.applyInvoiceFilters(
         tabla: BaseFacturasTable,

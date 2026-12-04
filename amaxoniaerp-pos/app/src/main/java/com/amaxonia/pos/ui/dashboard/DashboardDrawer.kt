@@ -1,5 +1,9 @@
 package com.amaxonia.pos.ui.dashboard
 
+import com.amaxonia.pos.ui.common.components.pressScale
+import androidx.compose.runtime.remember
+import androidx.compose.material3.ripple
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -234,14 +238,16 @@ private fun DrawerItem(
 ) {
     val selected = entry.isSelected
     val contentColor = if (selected) palette.accent else MaterialTheme.colorScheme.onSurface
+    val interactionSource = remember { MutableInteractionSource() }
     Row(
         modifier =
             modifier
                 .fillMaxWidth()
                 .padding(horizontal = 12.dp, vertical = 1.dp)
+                .pressScale(interactionSource, pressedScale = DRAWER_PRESSED_SCALE)
                 .clip(RoundedCornerShape(12.dp))
                 .background(if (selected) palette.accent.copy(alpha = SELECTED_ALPHA) else Color.Transparent)
-                .clickable(onClick = entry.onClick)
+                .clickable(interactionSource = interactionSource, indication = ripple(), onClick = entry.onClick)
                 .padding(horizontal = 14.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -281,3 +287,4 @@ private const val TAG_BG_ALPHA = 0.16f
 private const val CARD_BG_ALPHA = 0.06f
 private const val ICON_MUTED_ALPHA = 0.7f
 private const val SELECTED_ALPHA = 0.09f
+private const val DRAWER_PRESSED_SCALE = 0.97f

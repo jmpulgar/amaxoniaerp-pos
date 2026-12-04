@@ -1,5 +1,9 @@
 package com.amaxonia.pos.ui.login
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.material3.AlertDialog
 import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
@@ -198,18 +202,39 @@ private fun LoginCredentialsCard(
             }
             Spacer(modifier = Modifier.height(18.dp))
             LoginSubmitButton(state.isLoading) { onAction(LoginUiAction.Submit) }
-            TextButton(
-                onClick = {},
-                modifier = Modifier.align(Alignment.CenterHorizontally),
-                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
-            ) {
-                Text(
-                    text = stringResource(R.string.login_forgot_password),
-                    color = MaterialTheme.colorScheme.secondary,
-                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                )
-            }
+            ForgotPasswordLink(modifier = Modifier.align(Alignment.CenterHorizontally))
         }
+    }
+}
+
+/** Enlace discreto en el índigo de la marca; explica cómo recuperar el acceso. */
+@Composable
+private fun ForgotPasswordLink(modifier: Modifier = Modifier) {
+    var showHelp by remember { mutableStateOf(false) }
+    TextButton(
+        onClick = { showHelp = true },
+        modifier = modifier,
+        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
+    ) {
+        Text(
+            text = stringResource(R.string.login_forgot_password),
+            color = MaterialTheme.colorScheme.primary,
+            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+        )
+    }
+    if (showHelp) {
+        AlertDialog(
+            onDismissRequest = { showHelp = false },
+            icon = { Icon(Icons.Default.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+            title = { Text("Recuperar contraseña") },
+            text = {
+                Text(
+                    "Por seguridad, la contraseña la restablece el administrador de tu empresa desde " +
+                        "Flow ERP (Usuarios). Pídele que te asigne una nueva e inicia sesión con ella.",
+                )
+            },
+            confirmButton = { TextButton(onClick = { showHelp = false }) { Text("Entendido") } },
+        )
     }
 }
 

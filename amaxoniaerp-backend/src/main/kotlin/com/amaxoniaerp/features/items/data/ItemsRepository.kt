@@ -369,7 +369,7 @@ class ItemsRepository {
 
             val grupos = queryComboGroups(idCombo, groupCols)
             val adicionaByGroup = grupos.associate { (it["id_grupo"] as String) to (it["_adiciona"] as? Int ?: 0) }
-            val stockByItem = queryStockByItem(almacenId)
+            val stockByItem = if ("id_item" in itemCols) queryStockByItem(idCombo, almacenId) else emptyMap()
             val itemsByGrupo = queryGroupOptions(idCombo, itemCols, adicionaByGroup, stockByItem, almacenId)
 
             val gruposConOpciones =
@@ -489,12 +489,21 @@ class ItemsRepository {
         }.getOrNull() ?: emptyList()
     }
 
-    private fun queryStockByItem(almacenId: Int?): Map<Int, Double> {
+    /**
+     * Stock en [almacenId] de los artículos que son opción del combo (sólo se consulta por
+     * `grupo_items.id_item`). Antes agregaba el almacén completo en cada apertura de opciones.
+     */
+    private fun queryStockByItem(
+        idCombo: Int,
+        almacenId: Int?,
+    ): Map<Int, Double> {
         if (almacenId == null || almacenId <= 0) return emptyMap()
         return runCatching {
             TransactionManager.current().exec(
                 "SELECT id_item, SUM(cantidad) AS stock FROM item_existencia_almacen " +
-                    "WHERE cod_almacen = $almacenId GROUP BY id_item",
+                    "WHERE cod_almacen = $almacenId AND id_item IN (" +
+                    "SELECT gi.id_item FROM grupo_items gi JOIN grupos g ON g.id_grupo = gi.id_grupo " +
+                    "WHERE g.id_combo = $idCombo) GROUP BY id_item",
             ) { rs ->
                 val map = mutableMapOf<Int, Double>()
                 while (rs.next()) {

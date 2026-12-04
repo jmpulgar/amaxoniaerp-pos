@@ -132,7 +132,7 @@ class TheFactoryHkaPayloadBuilder(
             validarCpbsGobierno(detalles)
         }
 
-        return detalles.map { det ->
+        return detalles.mapIndexed { index, det ->
             val rawDescripcion =
                 if (!det.promocionNombre.isNullOrBlank() && !det.descripcion.contains(det.promocionNombre, ignoreCase = true)) {
                     "${det.descripcion} (${det.promocionNombre})"
@@ -150,9 +150,6 @@ class TheFactoryHkaPayloadBuilder(
             val codigoCPBSAbrev =
                 if (esGobierno) det.codigoCPBSAbrev?.takeIf { it.isNotBlank() } else DEFAULT_CPBS_ABREV
 
-            // Tasa ITBMS: mapear porcentaje a código catálogo
-            val tasaITBMS = mapTasaITBMS(det.piva)
-
             // Descuento por unidad: montoDescuento / cantidad (4 decimales)
             val precioUnitarioDescuento =
                 if (det.cantidad > 0 && det.montoDescuento > 0) {
@@ -166,6 +163,10 @@ class TheFactoryHkaPayloadBuilder(
                 (det.totalConIva - det.totalSinIva)
                     .coerceAtLeast(0.0)
                     .formatDecimals(2)
+            val precioItem = det.totalSinIva.formatDecimals(2)
+
+            // Tasa ITBMS: código del catálogo que cuadra con los montos de la línea (DGI 2152)
+            val tasaITBMS = resolverTasaItem(index, det, precioItem, valorITBMS)
 
             // ISC
             val tasaISC = det.porcentajeIsc?.takeIf { it > 0 }?.formatDecimals(2)
@@ -181,7 +182,7 @@ class TheFactoryHkaPayloadBuilder(
                 cantidad = det.cantidad.formatDecimals(QUANTITY_SCALE),
                 precioUnitario = det.precioSinIva.formatDecimals(2),
                 precioUnitarioDescuento = precioUnitarioDescuento,
-                precioItem = det.totalSinIva.formatDecimals(2),
+                precioItem = precioItem,
                 valorTotal = det.totalConIva.formatDecimals(2),
                 tasaITBMS = tasaITBMS,
                 valorITBMS = valorITBMS,
@@ -194,6 +195,26 @@ class TheFactoryHkaPayloadBuilder(
             )
         }
     }
+
+    /**
+     * DGI 2152 ("Monto del ITBMS del item invalido"): el ITBMS del ítem debe ser
+     * round(precioItem × tasa, 2). Si la tasa guardada en el detalle no es del
+     * catálogo (p. ej. 8 % derivada de precios redondeados) se usa la tasa del
+     * catálogo con la que cuadran los montos; si ninguna cuadra se rechaza
+     * localmente en vez de gastar un envío al PAC.
+     */
+    private fun resolverTasaItem(
+        index: Int,
+        det: FEDetalleData,
+        precioItem: String,
+        valorITBMS: String,
+    ): String =
+        resolveTasaITBMS(det.piva, precioItem.toBigDecimal(), valorITBMS.toBigDecimal())
+            ?: throw FEValidacionException(
+                "Item ${index + 1} (${det.codigo}): el ITBMS $valorITBMS no corresponde a ninguna tasa DGI " +
+                    "(0, 7, 10 o 15 %) sobre el neto $precioItem; la línea se guardó con tasa " +
+                    "${det.piva.formatDecimals(2)} %. Corrija la tasa de ITBMS del producto y vuelva a facturar.",
+            )
 
     // ─── Totales y Subtotales ────────────────────────────────────────────────
 

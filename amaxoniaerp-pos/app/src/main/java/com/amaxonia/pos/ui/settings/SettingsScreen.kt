@@ -67,7 +67,6 @@ import com.amaxonia.pos.R
 import com.amaxonia.pos.composition.AppGraph
 import com.amaxonia.pos.domain.model.printer.PrinterType
 import com.amaxonia.pos.ui.common.injectedViewModel
-import com.amaxonia.pos.ui.theme.InfoBlue
 import com.amaxonia.pos.ui.theme.InfoCyan
 import com.amaxonia.pos.ui.theme.NeutralGray
 import com.amaxonia.pos.ui.theme.SuccessGreen
@@ -334,7 +333,7 @@ private fun PrinterTypeSection(
         Spacer(modifier = Modifier.height(12.dp))
 
         PrinterOptionCard(
-            visual = PrinterOptionVisual(icon = Icons.Rounded.Receipt, iconTint = InfoBlue),
+            visual = PrinterOptionVisual(icon = Icons.Rounded.Receipt, iconTint = MaterialTheme.colorScheme.primary),
             title = "The Factory HKA (Fiscal)",
             description = "Impresora fiscal homologada. Requiere la app The Factory HKA instalada en el dispositivo.",
             isSelected = selectedPrinterType == PrinterType.THE_FACTORY_HKA,
@@ -397,7 +396,7 @@ private fun NoPrinterPdfFormatSection(
 ) {
 
     PrinterOptionCard(
-        visual = PrinterOptionVisual(icon = Icons.Rounded.Description, iconTint = InfoBlue),
+        visual = PrinterOptionVisual(icon = Icons.Rounded.Description, iconTint = MaterialTheme.colorScheme.primary),
         title = "Factura digital (carta)",
         description = "Documento oficial tamaño carta emitido por la entidad fiscal (PAC / DGI).",
         isSelected = selectedFormat == com.amaxonia.pos.domain.model.printer.NoPrinterPdfFormat.FACTURA_CARTA,
@@ -423,7 +422,7 @@ private fun TicketFontSizeSection(
 ) {
 
     PrinterOptionCard(
-        visual = PrinterOptionVisual(icon = Icons.Rounded.Receipt, iconTint = InfoBlue),
+        visual = PrinterOptionVisual(icon = Icons.Rounded.Receipt, iconTint = MaterialTheme.colorScheme.primary),
         title = "Normal",
         description = "Tamaño estándar (16pt térmico / 7pt PDF). Formato optimizado para punto de venta.",
         isSelected = selectedSize == com.amaxonia.pos.domain.model.printer.TicketFontSize.NORMAL,

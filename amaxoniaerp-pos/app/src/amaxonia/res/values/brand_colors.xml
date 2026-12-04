@@ -6,11 +6,11 @@
     <color name="brand_primary_container">#E0E3FE</color>
     <color name="brand_on_primary_container">#0D0860</color>
 
-    <!-- Brand Secondary = Azul Moderno #2488FA -->
-    <color name="brand_secondary">#2488FA</color>
+    <!-- Brand Secondary = Índigo 600 #4F46E5 (misma familia que el primario; el azul #2488FA queda solo en el degradado) -->
+    <color name="brand_secondary">#4F46E5</color>
     <color name="brand_on_secondary">#FFFFFF</color>
-    <color name="brand_secondary_container">#D7E8FE</color>
-    <color name="brand_on_secondary_container">#003B75</color>
+    <color name="brand_secondary_container">#E0E7FF</color>
+    <color name="brand_on_secondary_container">#312E81</color>
 
     <!-- Brand Accent / Tertiary = Púrpura #A37EE3 / Lavanda Suave #EDE4FD -->
     <color name="brand_accent">#A37EE3</color>
@@ -38,10 +38,10 @@
     <color name="brand_on_primary_dark">#120D54</color>
     <color name="brand_primary_container_dark">#1E186D</color>
     <color name="brand_on_primary_container_dark">#E0E3FE</color>
-    <color name="brand_secondary_dark">#78B7FF</color>
-    <color name="brand_on_secondary_dark">#002C5E</color>
-    <color name="brand_secondary_container_dark">#00478D</color>
-    <color name="brand_on_secondary_container_dark">#D7E8FE</color>
+    <color name="brand_secondary_dark">#A5B4FC</color>
+    <color name="brand_on_secondary_dark">#1E1B4B</color>
+    <color name="brand_secondary_container_dark">#312E81</color>
+    <color name="brand_on_secondary_container_dark">#E0E7FF</color>
     <color name="brand_accent_dark">#C9B0F5</color>
     <color name="brand_on_accent_dark">#340C68</color>
     <color name="brand_accent_container_dark">#4A237E</color>

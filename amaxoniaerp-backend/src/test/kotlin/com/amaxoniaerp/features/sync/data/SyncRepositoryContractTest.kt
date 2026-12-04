@@ -194,6 +194,31 @@ class SyncRepositoryContractTest {
         }
 
     @Test
+    fun `hidratacion por lote equivale a hidratar cambio por cambio`() {
+        val hydrator = DeltaHydrator(SyncCatalogReader())
+        val keys =
+            listOf(
+                SyncEntityType.PRODUCT to "1",
+                SyncEntityType.PRODUCT to "3",
+                SyncEntityType.PRODUCT to "99",
+                SyncEntityType.PRODUCT to "no-numerico",
+                SyncEntityType.CLIENT to "CLI-A",
+                SyncEntityType.PRODUCT to "1",
+                SyncEntityType.CLIENT to "CLI-B",
+                SyncEntityType.CLIENT to "CLI-INEXISTENTE",
+                SyncEntityType.PAYMENT_METHOD to "5",
+                SyncEntityType.CAJA_PAYMENT_METHOD to "CAJA:1",
+            )
+        listOf(scopeDepartamento1(), SyncScope.ALL, SyncScope.fromParams(null, null, "ZONA-SUR")).forEach { scope ->
+            transaction(database) {
+                val oneByOne = keys.map { (type, id) -> hydrator.hydrate(type, id, country, scope) }
+                val batched = hydrator.hydrateAll(keys, country, scope)
+                assertEquals(oneByOne, batched)
+            }
+        }
+    }
+
+    @Test
     fun `cliente fuera de alcance del delta llega como delete`() =
         runBlocking {
             val scopeOtraSucursal = SyncScope.fromParams(deptIds = null, branchIds = "20")

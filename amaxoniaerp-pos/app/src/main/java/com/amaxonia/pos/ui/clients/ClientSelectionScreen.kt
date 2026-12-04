@@ -174,11 +174,13 @@ private fun ClientSelectionItems(
         contentPadding = PaddingValues(bottom = 80.dp),
     ) {
         items(state.clients, key = { it.id }) { client ->
-            ClientSelectionItem(
-                client = client,
-                photoUrl = viewModel.getClientPhotoUrl(client),
-                onClick = { onClientSelected(client) },
-            )
+            Box(modifier = Modifier.animateItem()) {
+                ClientSelectionItem(
+                    client = client,
+                    photoUrl = viewModel.getClientPhotoUrl(client),
+                    onClick = { onClientSelected(client) },
+                )
+            }
         }
         if (state.isLoading) {
             item {

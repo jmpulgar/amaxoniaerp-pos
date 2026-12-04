@@ -132,16 +132,18 @@ fun PedidosScreen(
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         items(state.pedidos, key = { it.idPedido }) { pedido ->
-                            PedidoCard(
-                                pedido = pedido,
-                                expanded = state.expandedId == pedido.idPedido,
-                                detail = state.details[pedido.idPedido],
-                                loadingDetail = state.loadingDetailId == pedido.idPedido,
-                                invoicing = state.invoicingId == pedido.idPedido,
-                                actionsEnabled = state.invoicingId == null,
-                                onToggle = { viewModel.onAction(PedidosAction.ToggleDetail(pedido.idPedido)) },
-                                onFacturar = { viewModel.onAction(PedidosAction.Facturar(pedido)) },
-                            )
+                            Box(modifier = Modifier.animateItem()) {
+                                PedidoCard(
+                                    pedido = pedido,
+                                    expanded = state.expandedId == pedido.idPedido,
+                                    detail = state.details[pedido.idPedido],
+                                    loadingDetail = state.loadingDetailId == pedido.idPedido,
+                                    invoicing = state.invoicingId == pedido.idPedido,
+                                    actionsEnabled = state.invoicingId == null,
+                                    onToggle = { viewModel.onAction(PedidosAction.ToggleDetail(pedido.idPedido)) },
+                                    onFacturar = { viewModel.onAction(PedidosAction.Facturar(pedido)) },
+                                )
+                            }
                         }
                     }
             }
