@@ -4,6 +4,7 @@ import com.amaxoniaerp.core.database.DatabaseManager
 import com.amaxoniaerp.core.tenant.requireCompanyDbHeader
 import com.amaxoniaerp.core.tenant.requireUserId
 import com.amaxoniaerp.core.tenant.resolveCompanyRequestContext
+import com.amaxoniaerp.describeCause
 import com.amaxoniaerp.features.caja.application.CajaSessionWorkflow
 import com.amaxoniaerp.features.caja.data.CajaRepository
 import com.amaxoniaerp.features.caja.domain.AperturaRequest
@@ -40,7 +41,7 @@ private const val ERR_INVALID_PAYLOAD = "Payload inválido"
  * fallback estable.
  */
 private fun Throwable.publicMessage(fallback: String): String =
-    (this as? IllegalStateException)?.message?.takeIf { it.isNotBlank() } ?: fallback
+    (this as? IllegalStateException)?.message?.takeIf { it.isNotBlank() } ?: "$fallback: ${describeCause(this)}"
 
 fun Route.cajaRouting(
     cajaRepository: CajaRepository,

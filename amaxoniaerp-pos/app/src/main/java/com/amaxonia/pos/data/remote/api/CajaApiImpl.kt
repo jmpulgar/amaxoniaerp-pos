@@ -142,7 +142,13 @@ class CajaApiImpl(
                 }
 
             val responseText = response.bodyAsText()
-            Result.success(parseCajaStatusResponse(responseText, "No se pudo abrir la caja"))
+            val parsed = parseCajaStatusResponse(responseText, "No se pudo abrir la caja")
+            // Una apertura sólo es exitosa si el backend devuelve la secuencia abierta; un
+            // `{"error": ...}` (400/500) también "decodifica" como CajaStatusResponse.
+            if (!response.status.isSuccess() || !parsed.isOpen || parsed.cajaSecuencia == null) {
+                error(parsed.error?.takeIf { it.isNotBlank() } ?: "No se pudo abrir la caja (HTTP ${response.status.value})")
+            }
+            Result.success(parsed)
         }
 
     override suspend fun closeCaja(
@@ -183,8 +189,13 @@ class CajaApiImpl(
         fallbackMessage: String,
     ): CajaStatusResponse =
         runCatching {
-            AppJson.decodeFromString(CajaStatusResponse.serializer(), responseText)
-        }.getOrElse {
+            AppJson.decodeFromString(CajaStatusResponse.serializer(), responseText).also { parsed ->
+                // `{"error": "..."}` encaja en el modelo (todos sus campos tienen valor por defecto):
+                // se trata como error explícito en vez de como "caja cerrada".
+                if (!parsed.error.isNullOrBlank() && parsed.cajaSecuencia == null) error(parsed.error)
+            }
+        }.getOrElse { decodeError ->
+            if (decodeError is IllegalStateException) throw decodeError
             val json =
                 runCatching {
                     AppJson.decodeFromString(JsonElement.serializer(), responseText)

@@ -269,6 +269,7 @@ class OfflineFirstClientRepository(
     override suspend fun lookupClient(
         identification: String,
         taxpayerType: TaxpayerType?,
+        clientTypeId: Int?,
     ): Result<ClientLookupResult> {
         val token =
             localStore.readCompanySession()?.token
@@ -280,7 +281,7 @@ class OfflineFirstClientRepository(
                 null -> null
             }
         return runCatching {
-            val dto = apiService.lookupClient(token, identification.trim(), taxpayerTypeId)
+            val dto = apiService.lookupClient(token, identification.trim(), taxpayerTypeId, clientTypeId)
             when {
                 dto.source == "LOCAL" && dto.client != null -> ClientLookupResult.Existing(dto.client.toDomain())
                 dto.source == "DGI" ->

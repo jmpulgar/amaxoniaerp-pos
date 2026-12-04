@@ -58,6 +58,7 @@ class ClientFormViewModelTest {
         override suspend fun lookupClient(
             identification: String,
             taxpayerType: TaxpayerType?,
+            clientTypeId: Int?,
         ): Result<ClientLookupResult> {
             lookups += identification to taxpayerType
             return lookup

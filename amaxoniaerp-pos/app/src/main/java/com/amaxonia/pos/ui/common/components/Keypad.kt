@@ -43,9 +43,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -371,7 +369,7 @@ fun KeypadEnterKey(
 }
 
 /**
- * Amount display shown above the keypad: label + hero amount over a soft gradient surface.
+ * Amount display shown above the keypad: label + hero amount over a soft tinted surface.
  */
 @Composable
 @Suppress("LongParameterList")
@@ -404,20 +402,13 @@ fun KeypadDisplay(
         tween(COLOR_ANIM_MS),
         label = "displayAmount",
     )
-    val gradient =
-        Brush.verticalGradient(
-            listOf(
-                containerColor,
-                lerp(containerColor, MaterialTheme.colorScheme.surface, GRADIENT_SURFACE_BLEND),
-            ),
-        )
     val shape = RoundedCornerShape(16.dp)
     Column(
         modifier =
             modifier
                 .fillMaxWidth()
                 .clip(shape)
-                .background(gradient)
+                .background(containerColor)
                 .border(1.5.dp, borderColor, shape)
                 .padding(horizontal = 16.dp, vertical = 12.dp),
     ) {
@@ -499,4 +490,3 @@ private const val COLOR_ANIM_MS = 280
 private const val AMOUNT_IN_ANIM_MS = 220
 private const val AMOUNT_OUT_ANIM_MS = 160
 private const val ODOMETER_SLIDE_FRACTION = 3
-private const val GRADIENT_SURFACE_BLEND = 0.55f

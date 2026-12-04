@@ -10,6 +10,10 @@ package com.amaxoniaerp.features.clients.domain
  * |----------------------|----------------|----|------------------|-----------------------|------------|
  * | 1 Contribuyente      | sí             | sí | ambos            | sí                    | —          |
  * | 2 Consumidor final   | opcional       | —  | ambos            | —                     | —          |
+ *
+ * Consumidor final (normativa DGI): nombre, cédula y DV son opcionales y no se
+ * consultan contra la DGI. Si el cliente pide factura con sus datos se guardan
+ * tal cual, manteniendo el tipo 02 y sin exigir DV.
  * | 3 Gobierno           | sí             | sí | solo jurídico    | sí                    | —          |
  * | 4 Extranjero         | sí             | —  | —                | —                     | tipo + país|
  *
@@ -95,7 +99,7 @@ object ClientRules {
 
     private fun validatePanama(input: ClientFiscalInput): List<ClientFieldError> {
         val errors = mutableListOf<ClientFieldError>()
-        validateCommon(input, errors)
+        validateCommon(input, errors, nameRequired = input.clientTypeId != CONSUMIDOR_FINAL)
         val identification = input.identification.trim()
         when (input.clientTypeId) {
             CONTRIBUYENTE, GOBIERNO -> {
@@ -166,9 +170,10 @@ object ClientRules {
     private fun validateCommon(
         input: ClientFiscalInput,
         errors: MutableList<ClientFieldError>,
+        nameRequired: Boolean = true,
     ) {
         val name = input.name.trim()
-        if (name.isEmpty()) {
+        if (name.isEmpty() && nameRequired) {
             errors += ClientFieldError("name", "El nombre o razón social es obligatorio")
         } else if (name.length > NAME_MAX) {
             errors += ClientFieldError("name", "El nombre no puede superar $NAME_MAX caracteres")

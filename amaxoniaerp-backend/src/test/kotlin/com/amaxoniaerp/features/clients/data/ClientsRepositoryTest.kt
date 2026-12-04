@@ -268,7 +268,8 @@ class ClientsRepositoryTest {
             val created = repository.createClient(database, "PA", CreateClientRequest(name = "juan perez"))
 
             assertEquals("JUAN PEREZ", created.name)
-            assertEquals("00000", created.identification)
+            // Consumidor final sin cédula: no se inventa la identificación genérica.
+            assertEquals("", created.identification)
             assertEquals("", created.email)
             assertEquals("", created.phone)
             assertEquals("", created.address)

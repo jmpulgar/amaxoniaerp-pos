@@ -3,6 +3,18 @@ package com.amaxonia.pos.ui.payment
 import android.graphics.BitmapFactory
 import android.util.Base64
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -36,7 +48,6 @@ import androidx.compose.material.icons.filled.Wallet
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -291,31 +302,23 @@ internal fun AmountInputRow(
     val isPending = pendingAmount.isNotBlank() && pendingAmount != "0.00"
     if (narrow) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            OutlinedTextField(
+            AssignedAmountField(
                 value = value,
                 onValueChange = onValueChange,
-                label = { Text("Monto asignado") },
-                prefix = { Text("$ ") },
-                singleLine = true,
-                shape = RoundedCornerShape(12.dp),
                 modifier = Modifier.fillMaxWidth(),
             )
             ExactAmountButton(
                 pendingAmount = pendingAmount,
                 enabled = isPending,
                 onClick = onUseExactAmount,
-                modifier = Modifier.fillMaxWidth().height(48.dp),
+                modifier = Modifier.fillMaxWidth().height(AMOUNT_CONTROL_HEIGHT),
             )
         }
     } else {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(
+            AssignedAmountField(
                 value = value,
                 onValueChange = onValueChange,
-                label = { Text("Monto asignado") },
-                prefix = { Text("$ ") },
-                singleLine = true,
-                shape = RoundedCornerShape(12.dp),
                 modifier = Modifier.weight(1f),
             )
             Spacer(modifier = Modifier.width(10.dp))
@@ -323,10 +326,85 @@ internal fun AmountInputRow(
                 pendingAmount = pendingAmount,
                 enabled = isPending,
                 onClick = onUseExactAmount,
-                modifier = Modifier.height(52.dp).defaultMinSize(minWidth = 132.dp),
+                modifier = Modifier.height(AMOUNT_CONTROL_HEIGHT).defaultMinSize(minWidth = 132.dp),
             )
         }
     }
+}
+
+/**
+ * Campo de monto con altura fija ([AMOUNT_CONTROL_HEIGHT]) para alinearse con el botón
+ * "Completar". Abre el teclado numérico decimal y muestra la etiqueta dentro del recuadro.
+ */
+@Composable
+private fun AssignedAmountField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val focusManager = LocalFocusManager.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val focused by interactionSource.collectIsFocusedAsState()
+    val borderColor by animateColorAsState(
+        if (focused) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+        label = "amountBorder",
+    )
+    val shape = RoundedCornerShape(12.dp)
+    BasicTextField(
+        value = value,
+        onValueChange = { raw -> onValueChange(raw.replace(',', '.')) },
+        singleLine = true,
+        interactionSource = interactionSource,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
+        keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
+        textStyle =
+            MaterialTheme.typography.titleMedium.copy(
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+            ),
+        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+        modifier = modifier.height(AMOUNT_CONTROL_HEIGHT),
+        decorationBox = { innerTextField ->
+            Row(
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .clip(shape)
+                        .background(MaterialTheme.colorScheme.surface)
+                        .border(if (focused) 2.dp else 1.dp, borderColor, shape)
+                        .padding(horizontal = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Monto asignado",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (focused) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = "$",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Box(modifier = Modifier.weight(1f)) {
+                            if (value.isEmpty()) {
+                                Text(
+                                    text = "0.00",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
+                                )
+                            }
+                            innerTextField()
+                        }
+                    }
+                }
+            }
+        },
+    )
 }
 
 @Composable
@@ -341,6 +419,7 @@ private fun ExactAmountButton(
         enabled = enabled,
         modifier = modifier,
         shape = RoundedCornerShape(12.dp),
+        contentPadding = PaddingValues(horizontal = 14.dp),
     ) {
         Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(18.dp))
         Spacer(modifier = Modifier.width(6.dp))
@@ -353,6 +432,8 @@ private fun ExactAmountButton(
         )
     }
 }
+
+private val AMOUNT_CONTROL_HEIGHT = 56.dp
 
 @Composable
 internal fun PaymentSummaryLine(

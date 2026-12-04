@@ -45,6 +45,16 @@ data class DashboardProduct(
     val hasOptions: Boolean = false,
 )
 
+/**
+ * Resultado del último escaneo por cámara. [id] cambia en cada escaneo para que la UI
+ * reproduzca la animación aunque se repita el mismo código.
+ */
+data class BarcodeScanFeedback(
+    val id: Long,
+    val code: String,
+    val product: DashboardProduct?,
+)
+
 data class DashboardState(
     val products: List<DashboardProduct> = emptyList(),
     val bestSellers: List<DashboardProduct> = emptyList(),
@@ -99,6 +109,8 @@ data class DashboardState(
     val pendingPromotionProduct: DashboardProduct? = null,
     val showPromotionChoice: Boolean = false,
     val promotionMessage: String? = null,
+    val isScanningBarcode: Boolean = false,
+    val scanFeedback: BarcodeScanFeedback? = null,
     val quantityPickerProduct: DashboardProduct? = null,
     val productOptionsProduct: DashboardProduct? = null,
     val productOptionsGroups: List<ProductOptionGroup> = emptyList(),
@@ -239,6 +251,11 @@ sealed interface DashboardSaleUiAction : DashboardUiAction {
     ) : Session
 
     data object Checkout : DashboardSaleUiAction
+
+    /** Código leído por la cámara: busca el producto y lo agrega al carrito. */
+    data class ScanBarcode(
+        val code: String,
+    ) : DashboardSaleUiAction
 }
 
 sealed interface DashboardUiEffect {

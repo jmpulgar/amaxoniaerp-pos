@@ -1,5 +1,14 @@
 package com.amaxonia.pos.ui.dashboard
 
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
+import com.amaxonia.pos.ui.dashboard.scanner.BarcodeScannerDialog
+import com.amaxonia.pos.ui.dashboard.scanner.ScannerCartSummary
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -15,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -43,13 +53,11 @@ import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.BarChart
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CloudSync
 import androidx.compose.material.icons.filled.Description
-import androidx.compose.material.icons.filled.DocumentScanner
+import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.EditNote
-import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Lock
@@ -66,12 +74,12 @@ import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material.icons.filled.TableRestaurant
 import androidx.compose.material.icons.filled.WarningAmber
-import androidx.compose.material.icons.rounded.CalendarToday
-import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.PointOfSale
 import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Storefront
 import androidx.compose.material.icons.rounded.SwapHoriz
+import androidx.compose.material.icons.rounded.Inventory2
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.AlertDialog
@@ -96,6 +104,7 @@ import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -243,6 +252,54 @@ fun DashboardScreen(
             info.state == WorkInfo.State.RUNNING
         }
 
+    val snackbarHostStateForPermission = remember { SnackbarHostState() }
+    var showScanner by remember { mutableStateOf(false) }
+    val cameraPermissionLauncher =
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (granted) {
+                showScanner = true
+            } else {
+                scope.launch {
+                    val result =
+                        snackbarHostStateForPermission.showSnackbar(
+                            message = "Se necesita permiso de cámara para escanear códigos",
+                            actionLabel = "Ajustes",
+                            duration = SnackbarDuration.Long,
+                        )
+                    if (result == SnackbarResult.ActionPerformed) {
+                        context.startActivity(
+                            Intent(
+                                android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                Uri.fromParts("package", context.packageName, null),
+                            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                        )
+                    }
+                }
+            }
+        }
+    val openScanner = {
+        val granted =
+            ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
+                PackageManager.PERMISSION_GRANTED
+        if (granted) showScanner = true else cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+    }
+    // Productos con opciones/promoción o caja sin abrir necesitan su hoja: se cierra el escáner.
+    val scannerBlocked =
+        state.productOptionsProduct != null || state.showPromotionChoice ||
+            state.quantityPickerProduct != null || state.showCajaSelector || state.showAperturaPrompt
+    LaunchedEffect(scannerBlocked) {
+        if (scannerBlocked) showScanner = false
+    }
+    if (showScanner) {
+        BarcodeScannerDialog(
+            feedback = state.scanFeedback,
+            isResolving = state.isScanningBarcode,
+            cart = ScannerCartSummary(itemCount = state.cartItemCount, total = state.cartTotal),
+            onCodeScanned = { code -> viewModel.onAction(DashboardSaleUiAction.ScanBarcode(code)) },
+            onDismiss = { showScanner = false },
+        )
+    }
+
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
     val searchFocusRequester = remember { FocusRequester() }
@@ -309,7 +366,7 @@ fun DashboardScreen(
     }
 
     // --- Snackbar for auto-close notifications ---
-    val snackbarHostState = remember { SnackbarHostState() }
+    val snackbarHostState = snackbarHostStateForPermission
     LaunchedEffect(state.autoCloseMessage) {
         state.autoCloseMessage?.let { msg ->
             snackbarHostState.showSnackbar(msg, duration = SnackbarDuration.Long)
@@ -548,171 +605,81 @@ fun DashboardScreen(
     ModalNavigationDrawer(
         drawerState = drawerState,
         drawerContent = {
-            ModalDrawerSheet(
-                drawerContainerColor = MaterialTheme.colorScheme.secondary,
-                drawerContentColor = PosPalette.FixedWhite,
-                modifier = Modifier.width(300.dp).fillMaxHeight(),
-            ) {
-                Column(modifier = Modifier.padding(24.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Image(
-                            painter = painterResource(id = R.drawable.brand_mark),
-                            contentDescription = stringResource(R.string.brand_logo_description),
-                            modifier =
-                                Modifier
-                                    .size(40.dp)
-                                    .background(PosPalette.FixedWhite, MaterialTheme.shapes.small)
-                                    .padding(1.dp)
-                                    .padding(end = 3.dp),
-                        )
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Text(stringResource(R.string.brand_name), fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                        Spacer(modifier = Modifier.weight(1f))
-                        Surface(shape = PosExtraShapes.Pill, color = MaterialTheme.colorScheme.tertiary) {
-                            Text(
-                                "Pro+",
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                color = PosPalette.FixedWhite,
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                            )
-                        }
-                    }
-                    Spacer(modifier = Modifier.height(20.dp))
-                    Text(state.sucursalNombre, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Surface(
-                        color = PosPalette.FixedWhite.copy(alpha = 0.2f),
-                        shape = MaterialTheme.shapes.small,
-                        modifier =
-                            Modifier.fillMaxWidth().clickable {
-                                scope.launch {
-                                    drawerState.close()
-                                    viewModel.onAction(DashboardCajaUiAction.Fetch(forceShowSelector = true))
-                                }
-                            },
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(12.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(state.cajaPrincipalNombre, color = PosPalette.FixedWhite, modifier = Modifier.weight(1f))
-                            Icon(Icons.Default.KeyboardArrowDown, contentDescription = "Cambiar caja", tint = PosPalette.FixedWhite)
-                        }
-                    }
-                }
-                HorizontalDivider(color = PosPalette.FixedWhite.copy(alpha = 0.2f))
-                Column(
-                    modifier =
-                        Modifier
-                            .weight(1f)
-                            .verticalScroll(rememberScrollState()),
-                ) {
-                    DrawerMenuItem(Icons.Default.People, "Clientes") {
-                        scope.launch {
-                            drawerState.close()
-                            onNavigateToClients()
-                        }
-                    }
-                    DrawerMenuItem(Icons.Default.ShoppingBag, "Productos") {
-                        scope.launch {
-                            drawerState.close()
-                            onNavigateToProducts()
-                        }
-                    }
-                    DrawerMenuItem(Icons.Default.PointOfSale, "POS", isSelected = true) {
-                        scope.launch { drawerState.close() }
-                    }
-                    DrawerMenuItem(Icons.Default.TableRestaurant, "Áreas y mesas") {
-                        scope.launch {
-                            drawerState.close()
-                            onNavigateToAreasMesas()
-                        }
-                    }
-                    DrawerMenuItem(Icons.AutoMirrored.Filled.ListAlt, "Crear Pedido") {
-                        scope.launch {
-                            drawerState.close()
-                            viewModel.onAction(DashboardSaleUiAction.StartNewOrder)
-                            onStartNewOrder() // Navega a selección de cliente
-                        }
-                    }
-                    DrawerMenuItem(Icons.AutoMirrored.Filled.Assignment, "Pedidos por facturar") {
-                        scope.launch {
-                            drawerState.close()
-                            onNavigateToPedidos()
-                        }
-                    }
-                    DrawerMenuItem(Icons.Default.Payments, "Cobranza") {
-                        scope.launch {
-                            drawerState.close()
-                            onNavigateToCobranza()
-                        }
-                    }
-                    DrawerMenuItem(Icons.AutoMirrored.Filled.ReceiptLong, "Historial Transacciones") {
-                        scope.launch {
-                            drawerState.close()
-                            onNavigateToHistory()
-                        }
-                    }
-                    DrawerMenuItem(Icons.AutoMirrored.Filled.AssignmentReturn, "Notas de crédito") {
-                        scope.launch {
-                            drawerState.close()
-                            onNavigateToCreditNotes()
-                        }
-                    }
-                    DrawerMenuItem(Icons.Default.BarChart, "Reportes") {
-                        scope.launch {
-                            drawerState.close()
-                            onNavigateToReports()
-                        }
-                    }
-                    DrawerMenuItem(Icons.Default.Description, "Facturas Pendientes") {
-                        scope.launch {
-                            drawerState.close()
-                            onNavigateToDraftInvoices()
-                        }
-                    }
-                    DrawerMenuItem(Icons.Default.Settings, "Configuracion POS") {
-                        scope.launch {
-                            drawerState.close()
-                            onNavigateToPrinterSettings()
-                        }
-                    }
-                    DrawerMenuItem(Icons.Rounded.Tune, "Ajustes de Visibilidad") {
-                        scope.launch {
-                            drawerState.close()
-                            onNavigateToOfflineSettings()
-                        }
-                    }
-                    DrawerMenuItem(Icons.Default.Lock, "Cerrar Caja") {
-                        scope.launch {
-                            drawerState.close()
-                            onNavigateToCierreCaja()
-                        }
-                    }
-                    DrawerMenuItem(Icons.Default.Refresh, "Actualizar datos") {
-                        AppGraph.sync.enqueueManual(context)
-                        scope.launch { drawerState.close() }
-                    }
-                }
-                Column(modifier = Modifier.padding(24.dp)) {
-                    Button(
-                        onClick = onLogout,
-                        colors = ButtonDefaults.buttonColors(containerColor = PosPalette.FixedWhite),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ExitToApp,
-                            null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(18.dp),
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Cerrar Sesión", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+            val navigate: (() -> Unit) -> () -> Unit = { action ->
+                {
+                    scope.launch {
+                        drawerState.close()
+                        action()
                     }
                 }
             }
+            PosDrawerContent(
+                sucursalName = state.sucursalNombre,
+                cajaName = state.cajaPrincipalNombre,
+                onChangeCaja = navigate { viewModel.onAction(DashboardCajaUiAction.Fetch(forceShowSelector = true)) },
+                onLogout = onLogout,
+                sections =
+                    listOf(
+                        DrawerSection(
+                            title = "Ventas",
+                            items =
+                                listOf(
+                                    DrawerEntry(Icons.Default.PointOfSale, "Punto de venta", isSelected = true) {
+                                        scope.launch { drawerState.close() }
+                                    },
+                                    DrawerEntry(Icons.Default.TableRestaurant, "Áreas y mesas", onClick = navigate(onNavigateToAreasMesas)),
+                                    DrawerEntry(
+                                        Icons.AutoMirrored.Filled.ListAlt,
+                                        "Crear pedido",
+                                        onClick =
+                                            navigate {
+                                                viewModel.onAction(DashboardSaleUiAction.StartNewOrder)
+                                                onStartNewOrder() // Navega a selección de cliente
+                                            },
+                                    ),
+                                    DrawerEntry(
+                                        Icons.AutoMirrored.Filled.Assignment,
+                                        "Pedidos por facturar",
+                                        onClick = navigate(onNavigateToPedidos),
+                                    ),
+                                    DrawerEntry(Icons.Default.Description, "Facturas pendientes", onClick = navigate(onNavigateToDraftInvoices)),
+                                ),
+                        ),
+                        DrawerSection(
+                            title = "Gestión",
+                            items =
+                                listOf(
+                                    DrawerEntry(Icons.Default.People, "Clientes", onClick = navigate(onNavigateToClients)),
+                                    DrawerEntry(Icons.Default.ShoppingBag, "Productos", onClick = navigate(onNavigateToProducts)),
+                                    DrawerEntry(Icons.Default.Payments, "Cobranza", onClick = navigate(onNavigateToCobranza)),
+                                    DrawerEntry(
+                                        Icons.AutoMirrored.Filled.ReceiptLong,
+                                        "Historial de transacciones",
+                                        onClick = navigate(onNavigateToHistory),
+                                    ),
+                                    DrawerEntry(
+                                        Icons.AutoMirrored.Filled.AssignmentReturn,
+                                        "Notas de crédito",
+                                        onClick = navigate(onNavigateToCreditNotes),
+                                    ),
+                                    DrawerEntry(Icons.Default.BarChart, "Reportes", onClick = navigate(onNavigateToReports)),
+                                ),
+                        ),
+                        DrawerSection(
+                            title = "Caja y ajustes",
+                            items =
+                                listOf(
+                                    DrawerEntry(Icons.Default.Lock, "Cerrar caja", onClick = navigate(onNavigateToCierreCaja)),
+                                    DrawerEntry(Icons.Default.Settings, "Configuración POS", onClick = navigate(onNavigateToPrinterSettings)),
+                                    DrawerEntry(Icons.Rounded.Tune, "Ajustes de visibilidad", onClick = navigate(onNavigateToOfflineSettings)),
+                                    DrawerEntry(Icons.Default.Refresh, "Actualizar datos") {
+                                        AppGraph.sync.enqueueManual(context)
+                                        scope.launch { drawerState.close() }
+                                    },
+                                ),
+                        ),
+                    ),
+            )
         },
     ) {
         Scaffold(
@@ -775,13 +742,16 @@ fun DashboardScreen(
                         IconButton(
                             onClick = {
                                 focusManager.clearFocus()
+                                keyboardController?.hide()
                                 scope.launch {
                                     // Same Throwable boundary as the original catch: defensive
                                     // last-resort guard around Compose drawer state transitions.
                                     runCatching {
                                         SafeLog.d(DASHBOARD_LOG_TAG, "Drawer requested")
                                         if (drawerState.isClosed) {
-                                            drawerState.snapTo(DrawerValue.Open)
+                                            // open() anima desde las anclas ya medidas; snapTo() podía dejar
+                                            // el scrim visible con el panel fuera de pantalla (pantalla en blanco).
+                                            drawerState.open()
                                             SafeLog.d(DASHBOARD_LOG_TAG, "Drawer opened")
                                         } else {
                                             SafeLog.d(DASHBOARD_LOG_TAG, "Drawer open request ignored")
@@ -810,9 +780,13 @@ fun DashboardScreen(
                                 tint = MaterialTheme.colorScheme.primary,
                             )
                         }
-                        IconButton(onClick = { /* TODO */ }) {
+                        IconButton(onClick = {
+                            focusManager.clearFocus()
+                            keyboardController?.hide()
+                            openScanner()
+                        }) {
                             Icon(
-                                Icons.Default.DocumentScanner,
+                                Icons.Default.QrCodeScanner,
                                 contentDescription = "Escanear código",
                                 tint = MaterialTheme.colorScheme.primary,
                             )
@@ -916,18 +890,40 @@ fun DashboardScreen(
                     }
                 }
 
-                CajaStatusBanner(
-                    session = state.cajaSession,
-                    cajaName = state.cajaPrincipalNombre,
-                    sucursalName = state.sucursalNombre,
-                    almacenName = state.almacenNombre,
-                    fechaApertura = state.cajaFechaApertura,
-                    isDiaAnterior = state.isCajaDiaAnterior,
-                    isRenovando = state.isRenovandoCaja,
-                    onAperturar = { viewModel.onAction(DashboardCajaUiAction.RequestAperturaActive) },
-                    onSeleccionar = { viewModel.onAction(DashboardCajaUiAction.Fetch(forceShowSelector = true)) },
-                    onRenovar = { viewModel.onAction(DashboardCajaUiAction.RenovarCajaDiaAnterior) },
-                )
+                // Caja + filtros comparten una sola línea cuando la caja está abierta; los estados
+                // que requieren acción (apertura/selección) ocupan el ancho completo.
+                val cajaInlineWithFilters =
+                    state.bottomSelected == 0 &&
+                        state.cajaSession == CajaSessionStatus.ABIERTA &&
+                        !state.isRenovandoCaja
+                Row(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    CajaStatusBanner(
+                        session = state.cajaSession,
+                        cajaName = state.cajaPrincipalNombre,
+                        sucursalName = state.sucursalNombre,
+                        almacenName = state.almacenNombre,
+                        fechaApertura = state.cajaFechaApertura,
+                        isDiaAnterior = state.isCajaDiaAnterior,
+                        isRenovando = state.isRenovandoCaja,
+                        onAperturar = { viewModel.onAction(DashboardCajaUiAction.RequestAperturaActive) },
+                        onSeleccionar = { viewModel.onAction(DashboardCajaUiAction.Fetch(forceShowSelector = true)) },
+                        onRenovar = { viewModel.onAction(DashboardCajaUiAction.RenovarCajaDiaAnterior) },
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (cajaInlineWithFilters) {
+                        CatalogFilterButton(
+                            activeFilterCount = state.activeFilterCount,
+                            onClick = { viewModel.onAction(DashboardCatalogUiAction.SetFilterModalOpen(true)) },
+                        )
+                    }
+                }
 
                 val activeTable = selectedTable
                 val activeSesion = sesionMesaId
@@ -960,59 +956,63 @@ fun DashboardScreen(
                                     .fillMaxSize()
                                     .padding(horizontal = 16.dp),
                         ) {
-                            Row(
-                                modifier =
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .padding(bottom = 6.dp),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                if (state.bottomSelected == 1) {
-                                    Text(
-                                        text = "Productos Más Vendidos",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                } else {
-                                    Spacer(modifier = Modifier.weight(1f))
+                            val showFiltersInRow = state.bottomSelected == 0 && !cajaInlineWithFilters
+                            if (state.bottomSelected == 1 || showFiltersInRow || state.allowChangeSeller) {
+                                Row(
+                                    modifier =
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .padding(top = 4.dp, bottom = 6.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    if (state.bottomSelected == 1) {
+                                        Text(
+                                            text = "Productos Más Vendidos",
+                                            style = MaterialTheme.typography.titleMedium,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                    } else {
+                                        Spacer(modifier = Modifier.weight(1f))
+                                        if (showFiltersInRow) {
+                                            CatalogFilterButton(
+                                                activeFilterCount = state.activeFilterCount,
+                                                onClick = { viewModel.onAction(DashboardCatalogUiAction.SetFilterModalOpen(true)) },
+                                            )
+                                        }
+                                    }
 
-                                    CatalogFilterButton(
-                                        activeFilterCount = state.activeFilterCount,
-                                        onClick = { viewModel.onAction(DashboardCatalogUiAction.SetFilterModalOpen(true)) },
-                                    )
-                                }
-
-                                if (state.allowChangeSeller) {
-                                    Surface(
-                                        modifier =
-                                            Modifier
-                                                .clickable { showSellerSheet = true },
-                                        color = MaterialTheme.colorScheme.surface,
-                                        shape = PosExtraShapes.Pill,
-                                        shadowElevation = 1.dp,
-                                    ) {
-                                        Row(
+                                    if (state.allowChangeSeller) {
+                                        Surface(
                                             modifier =
                                                 Modifier
-                                                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, PosExtraShapes.Pill)
-                                                    .padding(horizontal = 10.dp, vertical = 6.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
+                                                    .clickable { showSellerSheet = true },
+                                            color = MaterialTheme.colorScheme.surface,
+                                            shape = PosExtraShapes.Pill,
+                                            shadowElevation = 1.dp,
                                         ) {
-                                            Icon(
-                                                imageVector = Icons.Default.Person,
-                                                contentDescription = "Vendedor",
-                                                tint = MaterialTheme.colorScheme.primary,
-                                                modifier = Modifier.size(16.dp),
-                                            )
-                                            Text(
-                                                text = state.currentSeller?.shortName() ?: "Vendedor",
-                                                fontSize = 12.sp,
-                                                fontWeight = FontWeight.SemiBold,
-                                                color = MaterialTheme.colorScheme.onSurface,
-                                                modifier = Modifier.padding(start = 6.dp),
-                                            )
+                                            Row(
+                                                modifier =
+                                                    Modifier
+                                                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, PosExtraShapes.Pill)
+                                                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Default.Person,
+                                                    contentDescription = "Vendedor",
+                                                    tint = MaterialTheme.colorScheme.primary,
+                                                    modifier = Modifier.size(16.dp),
+                                                )
+                                                Text(
+                                                    text = state.currentSeller?.shortName() ?: "Vendedor",
+                                                    fontSize = 12.sp,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = MaterialTheme.colorScheme.onSurface,
+                                                    modifier = Modifier.padding(start = 6.dp),
+                                                )
+                                            }
                                         }
                                     }
                                 }
@@ -1334,43 +1334,6 @@ internal fun sanitizeQuantityInput(value: String): String =
         .ifBlank { "" }
         .take(MAX_QUANTITY_DIGITS)
 
-@Composable
-fun DrawerMenuItem(
-    icon: ImageVector,
-    label: String,
-    isSelected: Boolean = false,
-    onClick: () -> Unit,
-) {
-    val backgroundModifier =
-        if (isSelected) {
-            Modifier.background(
-                color = MaterialTheme.colorScheme.primary,
-                shape = RoundedCornerShape(12.dp),
-            )
-        } else {
-            Modifier
-        }
-    Row(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 2.dp)
-                .then(backgroundModifier)
-                .clickable { onClick() }
-                .padding(vertical = 12.dp, horizontal = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(icon, contentDescription = label, tint = PosPalette.FixedWhite, modifier = Modifier.size(24.dp))
-        Spacer(modifier = Modifier.width(16.dp))
-        Text(
-            text = label,
-            color = PosPalette.FixedWhite,
-            fontSize = 16.sp,
-            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-        )
-    }
-}
-
 /**
  * Caja status banner with an urgency hierarchy: the happy path (ABIERTA) stays quiet and clean,
  * using soft rounded card styling aligned with the rest of the POS interface, while a caja needing
@@ -1388,10 +1351,12 @@ private fun CajaStatusBanner(
     onAperturar: () -> Unit,
     onSeleccionar: () -> Unit,
     onRenovar: () -> Unit = {},
+    modifier: Modifier = Modifier,
 ) {
     when (session) {
         CajaSessionStatus.ABIERTA ->
             CajaStatusBannerOpen(
+                modifier = modifier,
                 cajaName = cajaName,
                 sucursalName = sucursalName,
                 almacenName = almacenName,
@@ -1403,6 +1368,7 @@ private fun CajaStatusBanner(
             )
         CajaSessionStatus.PENDIENTE_APERTURA ->
             CajaStatusBannerAction(
+                modifier = modifier,
                 accent = WarningOrange,
                 containerColor = PendingContainer,
                 borderColor = WarningOrange.copy(alpha = 0.35f),
@@ -1414,6 +1380,7 @@ private fun CajaStatusBanner(
             )
         CajaSessionStatus.SIN_CAJA ->
             CajaStatusBannerAction(
+                modifier = modifier,
                 accent = MaterialTheme.colorScheme.primary,
                 containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
                 borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
@@ -1424,7 +1391,7 @@ private fun CajaStatusBanner(
                 onAction = onSeleccionar,
             )
         CajaSessionStatus.VERIFICANDO ->
-            CajaStatusBannerLoading()
+            CajaStatusBannerLoading(modifier)
     }
 }
 
@@ -1438,16 +1405,14 @@ private fun CajaStatusBannerOpen(
     isRenovando: Boolean = false,
     onRenovar: () -> Unit = {},
     onCambiarCaja: () -> Unit = {},
+    modifier: Modifier = Modifier,
 ) {
     if (isRenovando) {
         Surface(
             color = PendingContainer,
             border = BorderStroke(1.dp, WarningOrange.copy(alpha = 0.35f)),
-            shape = RoundedCornerShape(12.dp),
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 4.dp),
+            shape = CAJA_BANNER_SHAPE,
+            modifier = modifier.fillMaxWidth(),
         ) {
             Row(
                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
@@ -1473,143 +1438,98 @@ private fun CajaStatusBannerOpen(
     }
 
     val containerColor = if (isDiaAnterior) PendingContainer else ConfirmedContainer
-    val borderColor = if (isDiaAnterior) WarningOrange.copy(alpha = 0.35f) else ConfirmedContent.copy(alpha = 0.2f)
+    val borderColor = if (isDiaAnterior) WarningOrange.copy(alpha = 0.35f) else ConfirmedContent.copy(alpha = 0.18f)
     val contentColor = if (isDiaAnterior) PendingContent else ConfirmedContent
-    val iconVector = if (isDiaAnterior) Icons.Rounded.Warning else Icons.Rounded.CheckCircle
-    val labelText =
-        when {
-            isDiaAnterior && cajaName.isBlank() -> "Caja abierta (Jornada anterior)"
-            isDiaAnterior -> "Caja abierta (Jornada anterior) · $cajaName"
-            cajaName.isBlank() -> "Caja abierta"
-            else -> "$cajaName"
-        }
-    val branchDisplay =
-        when {
-            sucursalName.isBlank() -> null
-            sucursalName.startsWith("Sucursal", ignoreCase = true) -> sucursalName
-            else -> "Sucursal: $sucursalName"
-        }
-    val warehouseDisplay =
-        when {
-            almacenName.isBlank() -> null
-            almacenName.startsWith("Almacén", ignoreCase = true) || almacenName.startsWith("Almacen", ignoreCase = true) -> almacenName
-            else -> "Almacén: $almacenName"
-        }
-    val locationText = listOfNotNull(branchDisplay, warehouseDisplay).joinToString("  •  ")
+    val title = cajaName.ifBlank { "Caja abierta" }
+    // Sucursal y almacén van con íconos en vez de prefijos "Sucursal:"/"Almacén:" para caber en una línea.
+    val branch = sucursalName.removePrefix("Sucursal:").trim()
+    val warehouse = almacenName.removePrefix("Almacén:").removePrefix("Almacen:").trim()
 
     Surface(
         color = containerColor,
         border = BorderStroke(1.dp, borderColor),
-        shape = RoundedCornerShape(12.dp),
+        shape = CAJA_BANNER_SHAPE,
         modifier =
-            Modifier
+            modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 4.dp),
+                .height(CAJA_BANNER_HEIGHT)
+                .clip(CAJA_BANNER_SHAPE)
+                .clickable { if (isDiaAnterior) onRenovar() else onCambiarCaja() },
     ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+        Row(
+            modifier = Modifier.padding(start = 10.dp, end = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
+            Box(
+                modifier =
+                    Modifier
+                        .size(30.dp)
+                        .clip(CircleShape)
+                        .background(contentColor.copy(alpha = 0.12f)),
+                contentAlignment = Alignment.Center,
             ) {
-                Box(
-                    modifier =
-                        Modifier
-                            .size(26.dp)
-                            .clip(CircleShape)
-                            .background(contentColor.copy(alpha = 0.12f)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = iconVector,
-                        contentDescription = null,
-                        tint = contentColor,
-                        modifier = Modifier.size(16.dp),
-                    )
-                }
-                Spacer(modifier = Modifier.width(10.dp))
-                Text(
-                    text = labelText,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = if (isDiaAnterior) FontWeight.Bold else FontWeight.Medium,
-                    color = contentColor,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
+                Icon(
+                    imageVector = if (isDiaAnterior) Icons.Rounded.Warning else Icons.Rounded.PointOfSale,
+                    contentDescription = null,
+                    tint = contentColor,
+                    modifier = Modifier.size(17.dp),
                 )
-                Spacer(modifier = Modifier.width(8.dp))
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    if (!fechaApertura.isNullOrBlank()) {
-                        Surface(
-                            shape = PosExtraShapes.Pill,
-                            color = PosPalette.FixedWhite,
-                            border =
-                                BorderStroke(
-                                    1.dp,
-                                    if (isDiaAnterior) WarningOrange.copy(alpha = 0.35f) else ConfirmedContent.copy(alpha = 0.2f),
-                                ),
-                            modifier = if (isDiaAnterior) Modifier.clickable { onRenovar() } else Modifier,
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.CalendarToday,
-                                    contentDescription = null,
-                                    tint = contentColor,
-                                    modifier = Modifier.size(13.dp),
-                                )
-                                Text(
-                                    text = fechaApertura,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = if (isDiaAnterior) FontWeight.Bold else FontWeight.Medium,
-                                    color = contentColor,
-                                )
-                            }
-                        }
+            }
+            Spacer(modifier = Modifier.width(10.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = contentColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    if (isDiaAnterior) {
+                        Text(
+                            text = " · ${fechaApertura ?: "jornada anterior"}",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = contentColor,
+                            maxLines = 1,
+                        )
                     }
-                    Surface(
-                        shape = PosExtraShapes.Pill,
-                        color = PosPalette.FixedWhite,
-                        border = BorderStroke(1.dp, contentColor.copy(alpha = 0.3f)),
-                        modifier = Modifier.clickable { onCambiarCaja() },
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.SwapHoriz,
-                                contentDescription = "Cambiar caja",
-                                tint = contentColor,
-                                modifier = Modifier.size(14.dp),
-                            )
-                            Text(
-                                text = "Cambiar",
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.SemiBold,
+                }
+                if (branch.isNotBlank() || warehouse.isNotBlank()) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (branch.isNotBlank()) {
+                            CajaMetaItem(
+                                icon = Icons.Rounded.Storefront,
+                                text = branch,
                                 color = contentColor,
+                                modifier = Modifier.weight(1f, fill = false),
+                            )
+                        }
+                        if (branch.isNotBlank() && warehouse.isNotBlank()) {
+                            Spacer(modifier = Modifier.width(8.dp))
+                        }
+                        if (warehouse.isNotBlank()) {
+                            CajaMetaItem(
+                                icon = Icons.Rounded.Inventory2,
+                                text = warehouse,
+                                color = contentColor,
+                                modifier = Modifier.weight(1f, fill = false),
                             )
                         }
                     }
                 }
             }
-            if (locationText.isNotBlank()) {
-                Spacer(modifier = Modifier.height(3.dp))
-                Text(
-                    text = locationText,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = contentColor.copy(alpha = 0.85f),
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(start = 36.dp),
+            IconButton(
+                onClick = onCambiarCaja,
+                modifier = Modifier.size(40.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.SwapHoriz,
+                    contentDescription = "Cambiar caja",
+                    tint = contentColor,
+                    modifier = Modifier.size(20.dp),
                 )
             }
         }
@@ -1617,17 +1537,39 @@ private fun CajaStatusBannerOpen(
 }
 
 @Composable
-private fun CajaStatusBannerLoading() {
+private fun CajaMetaItem(
+    icon: ImageVector,
+    text: String,
+    color: androidx.compose.ui.graphics.Color,
+    modifier: Modifier = Modifier,
+) {
+    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = color.copy(alpha = 0.75f),
+            modifier = Modifier.size(12.dp),
+        )
+        Spacer(modifier = Modifier.width(3.dp))
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelSmall,
+            color = color.copy(alpha = 0.85f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun CajaStatusBannerLoading(modifier: Modifier = Modifier) {
     Surface(
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
-        shape = RoundedCornerShape(12.dp),
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 4.dp),
+        shape = CAJA_BANNER_SHAPE,
+        modifier = modifier.fillMaxWidth(),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             CircularProgressIndicator(
@@ -1648,6 +1590,7 @@ private fun CajaStatusBannerLoading() {
 @Composable
 @Suppress("LongParameterList")
 private fun CajaStatusBannerAction(
+    modifier: Modifier = Modifier,
     accent: androidx.compose.ui.graphics.Color,
     containerColor: androidx.compose.ui.graphics.Color,
     borderColor: androidx.compose.ui.graphics.Color,
@@ -1660,11 +1603,8 @@ private fun CajaStatusBannerAction(
     Surface(
         color = containerColor,
         border = BorderStroke(1.dp, borderColor),
-        shape = RoundedCornerShape(12.dp),
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 4.dp),
+        shape = CAJA_BANNER_SHAPE,
+        modifier = modifier.fillMaxWidth(),
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
@@ -1832,51 +1772,51 @@ private fun CatalogFilterButton(
     modifier: Modifier = Modifier,
 ) {
     val hasFilters = activeFilterCount > 0
-    Surface(
-        modifier = modifier
-            .height(42.dp)
-            .clickable(onClick = onClick),
-        shape = PosExtraShapes.Pill,
-        color = if (hasFilters) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
-        border = BorderStroke(
-            1.dp,
-            if (hasFilters) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
-        ),
-        shadowElevation = if (hasFilters) 0.dp else 1.dp,
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
+    Box(modifier = modifier) {
+        Surface(
+            modifier =
+                Modifier
+                    .size(CAJA_BANNER_HEIGHT)
+                    .clip(CAJA_BANNER_SHAPE)
+                    .clickable(onClick = onClick),
+            shape = CAJA_BANNER_SHAPE,
+            color = if (hasFilters) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
+            border =
+                if (hasFilters) {
+                    null
+                } else {
+                    BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                },
         ) {
-            Icon(
-                imageVector = Icons.Default.FilterList,
-                contentDescription = "Filtros",
-                tint = if (hasFilters) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(16.dp),
-            )
-            Spacer(modifier = Modifier.width(4.dp))
-            Text(
-                text = "Filtros",
-                fontSize = 12.sp,
-                fontWeight = if (hasFilters) FontWeight.Bold else FontWeight.SemiBold,
-                color = if (hasFilters) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-            )
-            if (hasFilters) {
-                Spacer(modifier = Modifier.width(5.dp))
-                Box(
-                    modifier = Modifier
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = Icons.Rounded.Tune,
+                    contentDescription = "Filtros",
+                    tint = if (hasFilters) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+        }
+        if (hasFilters) {
+            Box(
+                modifier =
+                    Modifier
+                        .align(Alignment.TopEnd)
+                        .offset(x = 5.dp, y = (-5).dp)
                         .size(18.dp)
                         .background(MaterialTheme.colorScheme.tertiary, CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = activeFilterCount.toString(),
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onTertiary,
-                    )
-                }
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = activeFilterCount.toString(),
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onTertiary,
+                )
             }
         }
     }
 }
+
+private val CAJA_BANNER_HEIGHT = 52.dp
+private val CAJA_BANNER_SHAPE = RoundedCornerShape(14.dp)

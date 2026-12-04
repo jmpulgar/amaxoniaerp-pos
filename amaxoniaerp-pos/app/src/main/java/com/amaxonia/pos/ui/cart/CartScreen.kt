@@ -74,7 +74,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -94,7 +93,6 @@ import com.amaxonia.pos.ui.payment.formatCurrencyLabel
 import com.amaxonia.pos.ui.theme.PosExtraShapes
 import com.amaxonia.pos.ui.theme.PosPalette
 import com.amaxonia.pos.ui.theme.PosTextStyles
-import com.amaxonia.pos.ui.theme.cartBrandGradient
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -974,14 +972,13 @@ private fun ClientAvatar(
     fontSize: androidx.compose.ui.unit.TextUnit = 10.sp,
 ) {
     val initials = buildInitials(clientName)
-    val gradient = cartBrandGradient()
 
     Box(
         modifier =
             modifier
                 .size(size)
                 .clip(CircleShape)
-                .background(Brush.linearGradient(gradient)),
+                .background(MaterialTheme.colorScheme.primary),
         contentAlignment = Alignment.Center,
     ) {
         if (clientPhotoUrl.isBlank()) {
@@ -1093,14 +1090,7 @@ private fun PromotionGroupHeader(
                 Modifier
                     .size(42.dp)
                     .clip(RoundedCornerShape(12.dp))
-                    .background(
-                        Brush.linearGradient(
-                            listOf(
-                                accent,
-                                MaterialTheme.colorScheme.primary,
-                            ),
-                        ),
-                    ),
+                    .background(accent),
             contentAlignment = Alignment.Center,
         ) {
             Icon(Icons.Default.LocalOffer, contentDescription = null, tint = PosPalette.FixedWhite, modifier = Modifier.size(20.dp))

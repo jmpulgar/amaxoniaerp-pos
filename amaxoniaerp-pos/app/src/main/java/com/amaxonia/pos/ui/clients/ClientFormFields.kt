@@ -1,6 +1,19 @@
 package com.amaxonia.pos.ui.clients
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -53,15 +66,25 @@ internal fun ClientTypeField(
     viewModel: ClientFormViewModel,
 ) {
     val selected = state.clientTypes.firstOrNull { it.id == state.client.clientTypeId }
-    PosDropdown(
+    if (state.clientTypes.isEmpty() || state.clientTypes.size > MAX_CHIP_OPTIONS) {
+        PosDropdown(
+            label = required("Tipo de cliente", !state.isVenezuela),
+            options = state.clientTypes.map { it.name },
+            selectedOption = selected?.name ?: if (state.clientTypes.isEmpty()) "Cargando..." else "",
+            enabled = state.clientTypes.isNotEmpty(),
+            error = state.errorFor(ClientField.CLIENT_TYPE),
+            onOptionSelected = { name ->
+                state.clientTypes.firstOrNull { it.name == name }?.let(viewModel::onClientTypeSelected)
+            },
+        )
+        return
+    }
+    ChoiceChipGroup(
         label = required("Tipo de cliente", !state.isVenezuela),
         options = state.clientTypes.map { it.name },
-        selectedOption = selected?.name ?: if (state.clientTypes.isEmpty()) "Cargando..." else "",
-        enabled = state.clientTypes.isNotEmpty(),
+        selected = selected?.name,
         error = state.errorFor(ClientField.CLIENT_TYPE),
-        onOptionSelected = { name ->
-            state.clientTypes.firstOrNull { it.name == name }?.let(viewModel::onClientTypeSelected)
-        },
+        onSelect = { name -> state.clientTypes.firstOrNull { it.name == name }?.let(viewModel::onClientTypeSelected) },
     )
 }
 
@@ -73,16 +96,96 @@ internal fun TaxpayerTypeField(
 ) {
     if (state.isVenezuela || state.isForeign) return
     val allowed = ClientRules.allowedTaxpayerTypes(state.client.clientTypeId)
-    PosDropdown(
+    ChoiceChipGroup(
         label = required("Contribuyente", true),
         options = allowed.map { it.label },
-        selectedOption = state.client.taxpayerType.label,
-        enabled = allowed.size > 1,
+        selected = state.client.taxpayerType.label,
         error = state.errorFor(ClientField.TAXPAYER_TYPE),
-        onOptionSelected = { label ->
-            allowed.find { it.label == label }?.let(viewModel::onTaxpayerTypeChange)
-        },
+        onSelect = { label -> allowed.find { it.label == label }?.let(viewModel::onTaxpayerTypeChange) },
     )
+}
+
+/** Aviso de consumidor final (Panamá): datos opcionales y sin consulta a la DGI. */
+@Composable
+internal fun ConsumidorFinalNotice(state: ClientFormState) {
+    if (state.isVenezuela || state.client.clientTypeId != ClientRules.CONSUMIDOR_FINAL) return
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f),
+        modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+    ) {
+        Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.Top) {
+            Icon(
+                Icons.Outlined.Info,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                modifier = Modifier.size(18.dp),
+            )
+            Spacer(modifier = Modifier.width(10.dp))
+            Text(
+                text =
+                    "Consumidor final: nombre y cédula son opcionales y no se validan con la DGI. " +
+                        "Complétalos solo si el cliente pide la factura a su nombre.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSecondaryContainer,
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ChoiceChipGroup(
+    label: String,
+    options: List<String>,
+    selected: String?,
+    error: String?,
+    onSelect: (String) -> Unit,
+) {
+    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+        Text(
+            label,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            fontWeight = FontWeight.Medium,
+        )
+        Spacer(modifier = Modifier.height(6.dp))
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            options.forEach { option ->
+                val isSelected = option == selected
+                FilterChip(
+                    selected = isSelected,
+                    onClick = { if (options.size > 1) onSelect(option) },
+                    label = { Text(option, fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal) },
+                    leadingIcon =
+                        if (isSelected) {
+                            { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                        } else {
+                            null
+                        },
+                    shape = RoundedCornerShape(10.dp),
+                    colors =
+                        FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = MaterialTheme.colorScheme.primary,
+                            selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                            selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimary,
+                        ),
+                    modifier = Modifier.height(40.dp),
+                )
+            }
+        }
+        if (error != null) {
+            Text(
+                text = error,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(top = 4.dp, start = 4.dp),
+            )
+        }
+    }
 }
 
 /**
@@ -126,7 +229,7 @@ internal fun IdentificationFields(
         PosTextInput(
             label = required(label, identificationRequired),
             value = value,
-            modifier = Modifier.weight(DOCUMENT_FIELD_WEIGHT),
+            modifier = Modifier.weight(1f),
             error = state.errorFor(ClientField.IDENTIFICATION),
             keyboardOptions =
                 KeyboardOptions(
@@ -142,11 +245,12 @@ internal fun IdentificationFields(
                 },
             onValueChange = viewModel::onIdentificationChange,
         )
-        if (!state.isVenezuela && !state.isForeign) {
+        val isConsumidorFinal = client.clientTypeId == ClientRules.CONSUMIDOR_FINAL
+        if (!state.isVenezuela && !state.isForeign && !isConsumidorFinal) {
             PosTextInput(
                 label = required("DV", ClientRules.requiresDv(state.countryCode, client.clientTypeId)),
                 value = client.dv,
-                modifier = Modifier.weight(DV_FIELD_WEIGHT),
+                modifier = Modifier.width(DV_FIELD_WIDTH),
                 error = state.errorFor(ClientField.DV),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 onValueChange = { dv -> viewModel.updateField { copy(dv = dv.filter { it.isDigit() }.take(2)) } },
@@ -214,7 +318,7 @@ internal fun NameFields(
     val client = state.client
     val isLegal = client.taxpayerType == TaxpayerType.JURIDICO && !state.isForeign
     PosTextInput(
-        label = required(if (isLegal) "Razón social" else "Nombre", true),
+        label = required(if (isLegal) "Razón social" else "Nombre", ClientRules.requiresName(state.countryCode, client.clientTypeId)),
         value = client.firstName,
         error = state.errorFor(ClientField.NAME),
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
@@ -330,6 +434,34 @@ internal fun AddressDetailField(
     )
 }
 
+/** Error exacto del backend o de validación, visible y con ícono (no un texto genérico). */
+@Composable
+internal fun ClientErrorBanner(
+    message: String,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.errorContainer,
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.Top) {
+            Icon(
+                Icons.Outlined.ErrorOutline,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onErrorContainer,
+                modifier = Modifier.size(20.dp),
+            )
+            Spacer(modifier = Modifier.width(10.dp))
+            Text(
+                text = message,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onErrorContainer,
+            )
+        }
+    }
+}
+
 /** Panamá y no extranjero: muestra la ubicación por niveles. */
 internal val ClientFormState.showsLocation: Boolean
     get() = !isVenezuela && !isForeign
@@ -345,5 +477,5 @@ internal val ClientFormState.quickShowsAddress: Boolean
 internal val ClientFormState.showsForeignFields: Boolean
     get() = isForeign
 
-private const val DOCUMENT_FIELD_WEIGHT = 0.7f
-private const val DV_FIELD_WEIGHT = 0.3f
+private const val MAX_CHIP_OPTIONS = 4
+private val DV_FIELD_WIDTH = 96.dp

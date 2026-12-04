@@ -2,6 +2,7 @@ package com.amaxoniaerp.features.caja.application
 
 import com.amaxoniaerp.core.database.dbQuery
 import com.amaxoniaerp.core.time.BusinessClock
+import com.amaxoniaerp.describeCause
 import com.amaxoniaerp.features.caja.domain.AperturaRequest
 import com.amaxoniaerp.features.caja.domain.CajaCierreSaveRequest
 import com.amaxoniaerp.features.caja.domain.CajaCierreSaveResponse
@@ -104,7 +105,7 @@ class CajaSessionWorkflow(
                                 error,
                             )
                             throw IllegalStateException(
-                                "No se pudo cerrar automaticamente la secuencia abierta",
+                                "No se pudo cerrar automáticamente la caja anterior: ${describeCause(error)}",
                                 error,
                             )
                         }

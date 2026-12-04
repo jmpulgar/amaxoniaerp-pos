@@ -74,15 +74,17 @@ private fun resolveEffectiveClientValues(
     companyCountryId: Int?,
 ): EffectiveClientValues {
     val isVenezuela = countryCode.equals("VE", ignoreCase = true)
+    // Consumidor final (PA): sin cédula/DV no se inventan valores; se guarda vacío.
+    val isConsumidorFinal = !isVenezuela && request.clientTypeId == ClientRules.CONSUMIDOR_FINAL
     val identification =
-        if (isVenezuela) {
-            request.identification.trim().uppercase()
-        } else {
-            request.identification.trim().ifBlank { ClientRules.PA_GENERIC_IDENTIFICATION }
+        when {
+            isVenezuela -> request.identification.trim().uppercase()
+            isConsumidorFinal -> request.identification.trim()
+            else -> request.identification.trim().ifBlank { ClientRules.PA_GENERIC_IDENTIFICATION }
         }
     return EffectiveClientValues(
         identification = identification,
-        dv = request.dv.trim().ifBlank { DEFAULT_DV },
+        dv = if (isConsumidorFinal) request.dv.trim() else request.dv.trim().ifBlank { DEFAULT_DV },
         clientType =
             request.clientTypeId.takeIf { it > 0 }
                 ?: defaultClient?.clientTypeId?.takeIf { it > 0 }
@@ -351,7 +353,9 @@ class ClientsRepository : ClientLookupStore {
         stmt[ClientsTable.rif] = identification
         stmt[ClientsTable.nombre] = request.name.trim().uppercase()
         stmt[ClientsTable.apellido] = request.lastName.trim().uppercase()
-        stmt[ClientsTable.dv] = request.dv.trim().ifBlank { DEFAULT_DV }
+        val isConsumidorFinalPa =
+            !countryCode.equals("VE", ignoreCase = true) && clientType == ClientRules.CONSUMIDOR_FINAL
+        stmt[ClientsTable.dv] = if (isConsumidorFinalPa) request.dv.trim() else request.dv.trim().ifBlank { DEFAULT_DV }
         stmt[ClientsTable.direccion] = request.address.uppercase().fallback(existing[ClientsTable.direccion])
         stmt[ClientsTable.direccionNivel1] = request.addressLevel1.fallback(existing[ClientsTable.direccionNivel1])
         stmt[ClientsTable.direccionNivel2] = request.addressLevel2.fallback(existing[ClientsTable.direccionNivel2])

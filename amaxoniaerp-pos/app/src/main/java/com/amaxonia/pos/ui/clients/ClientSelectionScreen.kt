@@ -1,6 +1,11 @@
 package com.amaxonia.pos.ui.clients
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.outlined.PersonAdd
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.IconButton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -254,20 +259,43 @@ private fun QuickClientDialog(
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         ) {
             Column(modifier = Modifier.padding(20.dp)) {
-                Text(text = "Nuevo cliente", fontWeight = FontWeight.Bold, fontSize = 20.sp)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier =
+                            Modifier
+                                .size(40.dp)
+                                .background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(12.dp)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            Icons.Outlined.PersonAdd,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(text = "Nuevo cliente", fontWeight = FontWeight.Bold, fontSize = 20.sp)
+                        Text(
+                            text = "Se seleccionará para esta venta",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    IconButton(onClick = onDismiss, enabled = !state.isSaving) {
+                        Icon(Icons.Default.Close, contentDescription = "Cerrar")
+                    }
+                }
+                HorizontalDivider(
+                    modifier = Modifier.padding(vertical = 12.dp),
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
+                )
                 Column(
                     modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
                 ) {
                     QuickClientFields(state = state, viewModel = viewModel, onUseExisting = onClientReady)
                 }
-                state.error?.let { error ->
-                    Text(
-                        text = error,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.padding(top = 8.dp),
-                    )
-                }
+                state.error?.let { error -> ClientErrorBanner(message = error, modifier = Modifier.padding(top = 10.dp)) }
                 QuickClientActions(
                     isSaving = state.isSaving,
                     enabled = !state.isLoading,
@@ -286,8 +314,9 @@ private fun QuickClientFields(
     onUseExisting: (Client) -> Unit,
 ) {
     if (!state.isVenezuela) ClientTypeField(state, viewModel)
-    IdentificationFields(state, viewModel, onUseExisting = onUseExisting)
     TaxpayerTypeField(state, viewModel)
+    ConsumidorFinalNotice(state)
+    IdentificationFields(state, viewModel, onUseExisting = onUseExisting)
     NameFields(state, viewModel)
     if (state.showsForeignFields) ForeignCountryField(state, viewModel)
     if (state.quickShowsLocation) LocationFields(state, viewModel)

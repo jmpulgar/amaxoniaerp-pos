@@ -48,7 +48,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.res.colorResource
+import com.amaxonia.pos.R
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
@@ -64,7 +65,6 @@ import com.amaxonia.pos.ui.common.components.PosFeedbackCard
 import com.amaxonia.pos.ui.common.components.PosStatusBadge
 import com.amaxonia.pos.ui.common.components.PosVisualTone
 import com.amaxonia.pos.ui.common.injectedViewModel
-import com.amaxonia.pos.ui.theme.cartBrandGradient
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -126,16 +126,14 @@ fun SuccessScreen(
     SuccessSnackbarEffects(uiState = uiState, snackbarHostState = snackbarHostState)
     SuccessBackHandler(scope = scope, snackbarHostState = snackbarHostState)
 
-    val brandGradient = cartBrandGradient()
     Scaffold(
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
-        containerColor = MaterialTheme.colorScheme.secondary,
+        containerColor = colorResource(R.color.brand_gradient_start),
     ) { paddingValues ->
         Box(
             modifier =
                 Modifier
                     .fillMaxSize()
-                    .background(Brush.verticalGradient(brandGradient))
                     .padding(paddingValues)
                     .statusBarsPadding()
                     .navigationBarsPadding(),

@@ -12,6 +12,7 @@ import io.ktor.server.testing.ApplicationTestBuilder
 import io.ktor.server.testing.testApplication
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /**
  * Tests del contrato de mapeo de errores ([statusFor] + StatusPages instalado
@@ -69,13 +70,13 @@ class StatusPagesErrorContractTest {
     fun `unexpected se mapea a 500`() = assertCategory("unexpected", HttpStatusCode.InternalServerError)
 
     @Test
-    fun `excepcion no tipada cae al fallback 500 sin filtrar detalles internos`() =
+    fun `excepcion no tipada cae al fallback 500 con la causa y una referencia`() =
         appWithThrowingRoute {
             val response = client.get("/test-error/crudo")
             assertEquals(HttpStatusCode.InternalServerError, response.status)
             val body = response.bodyAsText()
-            assertEquals("""{"error":"Error interno del servidor"}""", body)
-            assertEquals(false, body.contains("boom crudo"), "no debe filtrar el mensaje interno")
+            assertTrue(body.contains("Error interno del servidor: boom crudo"), body)
+            assertTrue(Regex("""\(ref [0-9a-f]{8}\)""").containsMatchIn(body), body)
         }
 
     @Test

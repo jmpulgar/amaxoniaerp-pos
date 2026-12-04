@@ -28,6 +28,7 @@ import com.amaxoniaerp.features.sync.route.syncRoutes
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.Application
 import io.ktor.server.application.install
+import io.ktor.server.plugins.BadRequestException
 import io.ktor.server.plugins.statuspages.StatusPages
 import io.ktor.server.plugins.statuspages.exception
 import io.ktor.server.request.httpMethod
@@ -38,8 +39,29 @@ import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
 import io.ktor.server.routing.routing
 import org.slf4j.LoggerFactory
+import java.util.UUID
 
 private const val SERVER_ERROR_THRESHOLD = 500
+private const val ERROR_REFERENCE_LENGTH = 8
+private const val MAX_ERROR_DETAIL_LENGTH = 300
+
+/**
+ * Mensaje legible de la causa raíz para devolver al cliente. Para errores de base
+ * de datos usa el mensaje del motor (p. ej. "Column 'dv' cannot be null") y no
+ * el texto de Exposed, que incluye la sentencia SQL completa.
+ */
+internal fun describeCause(cause: Throwable): String {
+    val chain = generateSequence(cause) { current -> current.cause?.takeIf { it !== current } }.toList()
+    val sql = chain.filterIsInstance<java.sql.SQLException>().lastOrNull()
+    val root = sql ?: chain.last()
+    val message =
+        root.message
+            ?.lineSequence()
+            ?.firstOrNull { it.isNotBlank() }
+            ?.trim()
+            ?: root::class.simpleName.orEmpty()
+    return message.take(MAX_ERROR_DETAIL_LENGTH)
+}
 
 private val routingLog = LoggerFactory.getLogger("Routing")
 
@@ -83,9 +105,25 @@ private fun Application.installStatusPages() {
             }
             call.respond(status, mapOf("error" to cause.message))
         }
+        exception<BadRequestException> { call, cause ->
+            // Cuerpo JSON mal formado o con tipos inválidos: es un error del cliente, no un 500.
+            val detail = describeCause(cause)
+            routingLog.warn(
+                "Bad request. method={} path={} detail={}",
+                call.request.httpMethod.value,
+                call.request.uri,
+                detail,
+            )
+            call.respond(
+                HttpStatusCode.BadRequest,
+                mapOf("error" to "Solicitud inválida: $detail"),
+            )
+        }
         exception<Throwable> { call, cause ->
+            val reference = UUID.randomUUID().toString().take(ERROR_REFERENCE_LENGTH)
             routingLog.error(
-                "Unhandled request error. method={} path={} message={}",
+                "Unhandled request error. ref={} method={} path={} message={}",
+                reference,
                 call.request.httpMethod.value,
                 call.request.uri,
                 cause.message,
@@ -93,7 +131,7 @@ private fun Application.installStatusPages() {
             )
             call.respond(
                 HttpStatusCode.InternalServerError,
-                mapOf("error" to "Error interno del servidor"),
+                mapOf("error" to "Error interno del servidor: ${describeCause(cause)} (ref $reference)"),
             )
         }
     }

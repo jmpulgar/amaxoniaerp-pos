@@ -297,12 +297,8 @@ class DashboardCajaCoordinator(
                     ?.idCajaSecuencia
             val sequence =
                 cajaRepository.getNextSecuenciaCodigo(caja.idCaja).getOrElse { error ->
-                    state.update {
-                        it.copy(
-                            isLoadingCajas = false,
-                            error = "Error al obtener correlativo de caja: ${error.message}",
-                        )
-                    }
+                    val message = "Error al obtener correlativo de caja: ${error.message}"
+                    state.update { it.copy(isLoadingCajas = false, error = message, autoCloseMessage = message) }
                     return@launch
                 }
             val request =
@@ -334,7 +330,8 @@ class DashboardCajaCoordinator(
                     }
                 },
                 onFailure = { error ->
-                    state.update { it.copy(isLoadingCajas = false, error = "Error al abrir caja: ${error.message}") }
+                    val message = "Error al abrir caja: ${error.message}"
+                    state.update { it.copy(isLoadingCajas = false, error = message, autoCloseMessage = message) }
                 },
             )
         }
@@ -348,7 +345,16 @@ class DashboardCajaCoordinator(
             cajaRepository.activeCaja.value
                 ?: state.value.availableCajas.firstOrNull { it.caja == state.value.cajaPrincipalNombre }
                 ?: state.value.availableCajas.singleOrNull()
-                ?: return
+        if (caja == null) {
+            state.update {
+                it.copy(
+                    showAvisoCajaAnterior = false,
+                    autoCloseMessage = "No se encontró la caja a renovar. Selecciónala de nuevo.",
+                    showCajaSelector = true,
+                )
+            }
+            return
+        }
 
         scope.launch {
             state.update {
@@ -366,12 +372,8 @@ class DashboardCajaCoordinator(
                     ?.idCajaSecuencia
             val sequence =
                 cajaRepository.getNextSecuenciaCodigo(caja.idCaja).getOrElse { error ->
-                    state.update {
-                        it.copy(
-                            isRenovandoCaja = false,
-                            error = "Error al obtener correlativo de caja: ${error.message}",
-                        )
-                    }
+                    val message = "Error al obtener correlativo de caja: ${error.message}"
+                    state.update { it.copy(isRenovandoCaja = false, error = message, autoCloseMessage = message) }
                     return@launch
                 }
             val request =
@@ -402,12 +404,8 @@ class DashboardCajaCoordinator(
                     }
                 },
                 onFailure = { error ->
-                    state.update {
-                        it.copy(
-                            isRenovandoCaja = false,
-                            error = "Error al renovar caja: ${error.message}",
-                        )
-                    }
+                    val message = "No se pudo cerrar y abrir la caja: ${error.message}"
+                    state.update { it.copy(isRenovandoCaja = false, error = message, autoCloseMessage = message) }
                 },
             )
         }

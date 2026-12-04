@@ -82,6 +82,7 @@ suspend fun ApiService.lookupClient(
     token: String,
     identification: String,
     taxpayerTypeId: Int?,
+    clientTypeId: Int? = null,
 ): ClientLookupDto {
     val response =
         client.get("clients/lookup") {
@@ -89,9 +90,13 @@ suspend fun ApiService.lookupClient(
             url {
                 parameters.append("identification", identification)
                 if (taxpayerTypeId != null) parameters.append("taxpayerTypeId", taxpayerTypeId.toString())
+                if (clientTypeId != null) parameters.append("clientTypeId", clientTypeId.toString())
             }
         }
-    if (!response.status.isSuccess()) error("No se pudo buscar el cliente: ${response.status.value}")
+    if (!response.status.isSuccess()) {
+        val serverMessage = runCatching { response.body<Map<String, String>>()["error"] }.getOrNull()
+        error(serverMessage?.takeIf { it.isNotBlank() } ?: "No se pudo buscar el cliente: ${response.status.value}")
+    }
     return response.body()
 }
 

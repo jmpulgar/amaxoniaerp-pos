@@ -276,6 +276,26 @@ class DashboardCatalogCoordinator(
         }
     }
 
+    /**
+     * Resuelve un código escaneado: prioriza coincidencia exacta de código de barras o
+     * referencia; si la búsqueda devuelve un único producto, lo toma como match.
+     */
+    suspend fun findByBarcode(code: String): DashboardProduct? {
+        if (adminDatabase.isBlank()) adminDatabase = sessionReader.currentAdminDatabase()
+        val filter = ProductCatalogFilter(warehouseIds = sessionReader.activeWarehouseIds())
+        val candidates =
+            productRepository
+                .searchProducts(code, FIRST_PAGE, BARCODE_LOOKUP_LIMIT, filter)
+                .getOrNull()
+                .orEmpty()
+        val match =
+            candidates.firstOrNull { product ->
+                listOf(product.barcode1, product.barcode2, product.barcode3, product.code)
+                    .any { it.isNotBlank() && it.trim().equals(code, ignoreCase = true) }
+            } ?: candidates.singleOrNull()
+        return match?.let { productMapper.fromProduct(it, adminDatabase) }
+    }
+
     private fun loadDepartments(
         scope: CoroutineScope,
         state: MutableStateFlow<DashboardState>,
@@ -428,5 +448,6 @@ class DashboardCatalogCoordinator(
         const val BEST_SELLERS_TAB = 1
         const val BEST_SELLERS_LIMIT = 10
         const val SEARCH_DEBOUNCE_MILLIS = 250L
+        const val BARCODE_LOOKUP_LIMIT = 5
     }
 }

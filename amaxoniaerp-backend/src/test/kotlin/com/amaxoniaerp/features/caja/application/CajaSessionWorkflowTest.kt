@@ -141,7 +141,7 @@ class CajaSessionWorkflowTest {
 
             val error = result.exceptionOrNull()
             assertIs<IllegalStateException>(error)
-            assertEquals("No se pudo cerrar automaticamente la secuencia abierta", error.message)
+            assertEquals("No se pudo cerrar automáticamente la caja anterior: boom", error.message)
             assertTrue(
                 generateSequence(error as Throwable?) { it?.cause }
                     .any { it?.message == "boom" },

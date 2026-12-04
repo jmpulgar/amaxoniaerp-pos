@@ -40,7 +40,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -122,14 +121,7 @@ private fun PromotionSheetHeader(product: DashboardProduct) {
                     Modifier
                         .size(48.dp)
                         .clip(MaterialTheme.shapes.medium)
-                        .background(
-                            Brush.linearGradient(
-                                listOf(
-                                    MaterialTheme.colorScheme.primary,
-                                    MaterialTheme.colorScheme.tertiary,
-                                ),
-                            ),
-                        ),
+                        .background(MaterialTheme.colorScheme.primary),
             ) {
                 Icon(
                     Icons.Default.LocalOffer,

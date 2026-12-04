@@ -97,8 +97,8 @@ class AuthRoutesIntegrationTest {
             // BadRequestException, que NO es ApiException y cae al handler
             // genérico de StatusPages (500 estable). Contraste: POST /api/cajas/close
             // sí traduce payload malformado a 400.
-            assertEquals(HttpStatusCode.InternalServerError, response.status)
-            assertTrue(response.bodyAsText().contains("Error interno del servidor"))
+            assertEquals(HttpStatusCode.BadRequest, response.status)
+            assertTrue(response.bodyAsText().contains("Solicitud inválida"))
         }
 
     @Test

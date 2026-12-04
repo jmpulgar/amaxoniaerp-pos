@@ -22,7 +22,7 @@ interface ClientLookupStore {
 /**
  * Busca una identificación antes de crear un cliente:
  *  1. en los clientes de la empresa (para no duplicar);
- *  2. sólo Panamá: en la DGI vía The Factory HKA (`ConsultarRucDV`), que
+ *  2. sólo Panamá y si no es consumidor final: en la DGI vía The Factory HKA (`ConsultarRucDV`), que
  *     devuelve DV y razón social. Si el tipo indicado no aparece, prueba el otro
  *     (natural ↔ jurídico) y devuelve el que coincidió.
  *
@@ -39,6 +39,7 @@ class ClientLookupService(
         countryCode: String,
         identification: String,
         taxpayerTypeId: Int?,
+        clientTypeId: Int? = null,
     ): ClientLookupResponse {
         val value = identification.trim()
         if (ClientRules.isGenericIdentification(countryCode, value)) {
@@ -57,7 +58,8 @@ class ClientLookupService(
             )
         }
 
-        if (countryCode.equals("VE", ignoreCase = true)) {
+        // VE no tiene registro externo; consumidor final (PA) no se valida contra la DGI.
+        if (countryCode.equals("VE", ignoreCase = true) || clientTypeId == ClientRules.CONSUMIDOR_FINAL) {
             return ClientLookupResponse(source = SOURCE_NONE, identification = value)
         }
 

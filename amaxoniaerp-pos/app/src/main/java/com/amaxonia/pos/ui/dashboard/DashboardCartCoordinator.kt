@@ -143,7 +143,7 @@ class DashboardCartCoordinator(
             is DashboardSaleUiAction.Product -> productHandler.onAction(action, scope, state)
             is DashboardSaleUiAction.Manual -> manualHandler.onAction(action, scope, state)
             is DashboardSaleUiAction.Session -> handleSessionAction(action, state)
-            DashboardSaleUiAction.Checkout -> Unit
+            DashboardSaleUiAction.Checkout, is DashboardSaleUiAction.ScanBarcode -> Unit
         }
     }
 

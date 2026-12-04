@@ -18,21 +18,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.amaxonia.pos.ui.theme.cartBrandGradient
 
 @Composable
 fun CartEmptyState(modifier: Modifier = Modifier) {
-    val gradient = cartBrandGradient()
     Column(
         modifier = modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        // Doble halo con gradiente de marca
+        // Doble halo en color de marca
         Box(
             modifier =
                 Modifier
@@ -46,7 +43,7 @@ fun CartEmptyState(modifier: Modifier = Modifier) {
                     Modifier
                         .size(68.dp)
                         .clip(CircleShape)
-                        .background(Brush.linearGradient(gradient)),
+                        .background(MaterialTheme.colorScheme.primary),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(

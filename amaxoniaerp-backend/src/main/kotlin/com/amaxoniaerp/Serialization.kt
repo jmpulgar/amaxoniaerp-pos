@@ -11,6 +11,9 @@ fun Application.configureSerialization() {
         json(
             Json {
                 ignoreUnknownKeys = true
+                // Un `null` en un campo no nulo con valor por defecto (p. ej. `dv` vacío
+                // desde el POS) toma el valor por defecto en lugar de romper con 500.
+                coerceInputValues = true
                 encodeDefaults = false
                 explicitNulls = false
             },

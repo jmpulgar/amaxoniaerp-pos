@@ -7,30 +7,40 @@ private val EMAIL_PATTERN = Regex("^[\\w.+-]+@[\\w.-]+\\.[a-zA-Z]{2,}$")
 private const val DEFAULT_PHONE = "9999-9999"
 private const val DEFAULT_EMAIL = "email@correo.com"
 private const val DEFAULT_RUC = "00000"
+private const val DEFAULT_DV = "00"
+private const val DEFAULT_COUNTRY_ISO = "PA"
+private const val CONSUMIDOR_FINAL = "02"
+private const val EXTRANJERO = "04"
+private const val TIPO_CONTRIBUYENTE_NATURAL = "1"
 private const val MIN_IDENTIFICATION_LENGTH = 5
 private const val EMAIL_MIN_LENGTH = 7
 private const val ADDRESS_MIN_LENGTH = 4
 private const val ADDRESS_MAX_LENGTH = 100
 private const val DEFAULT_ADDRESS_CONTRIBUYENTE = "PANAMA"
 
+/** Nombres de relleno que nunca deben viajar como razón social de un consumidor final. */
+private val GENERIC_NAMES = setOf("consumidorfinal", "clientegeneral", "clientecontado", "contado", "general")
+
 /**
  * Construye el bloque cliente del payload The Factory HKA:
  * normalización de tipo de contribuyente, RUC, teléfono, correo y
- * manejo de clientes extranjeros (tipo 04).
+ * manejo de clientes extranjeros (tipo 04) y consumidor final (tipo 02).
  */
 internal fun buildCliente(ctx: InvoiceFEContext): TheFactoryHkaCliente {
     val cliente = ctx.cliente
 
     // TipoClienteFE: si viene "0" o vacío, forzar a "02" (Consumidor Final)
     val tipoClienteFE = normalizeTipoClienteFE(cliente.tipoClienteFE)
-    val esExtranjero = tipoClienteFE == "04"
+    if (tipoClienteFE == CONSUMIDOR_FINAL) return buildConsumidorFinal(ctx)
+    val esExtranjero = tipoClienteFE == EXTRANJERO
     val correoBase = cliente.correo?.takeIf { it.isNotBlank() } ?: DEFAULT_EMAIL
 
     return TheFactoryHkaCliente(
         tipoClienteFE = tipoClienteFE,
-        tipoContribuyente = tipoContribuyenteFor(esExtranjero, tipoClienteFE, cliente.tipoContribuyente),
+        tipoContribuyente = if (esExtranjero) null else cliente.tipoContribuyente,
         numeroRUC = rucFor(esExtranjero, cliente.identificacion),
-        digitoVerificadorRUC = dvFor(esExtranjero, tipoClienteFE, cliente.dv),
+        digitoVerificadorRUC =
+            if (esExtranjero) null else cliente.dv?.trim()?.takeIf { it.isNotEmpty() } ?: DEFAULT_DV,
         razonSocial = cliente.nombre,
         direccion = direccionFor(tipoClienteFE, cliente.direccion),
         codigoUbicacion = if (esExtranjero) null else cliente.codigoUbicacion?.takeIf { it.isNotBlank() },
@@ -41,6 +51,43 @@ internal fun buildCliente(ctx: InvoiceFEContext): TheFactoryHkaCliente {
         pais = if (esExtranjero) null else cliente.paisIso,
         paisExtranjero = if (esExtranjero) cliente.paisExtranjeroIso else null,
     )
+}
+
+/**
+ * Consumidor final (02), según el ejemplo oficial de The Factory
+ * (felwiki: `factura_a_consumidor_final`): solo `tipoClienteFE` y `pais` son
+ * necesarios. Nunca se envían valores genéricos ("00000", "Consumidor final",
+ * "9999-9999", correos ficticios): los nodos sin dato real se omiten. Si el
+ * cajero registró cédula/nombre reales porque el cliente los pidió, se envían
+ * tal cual (la cédula va en `numeroRUC`) y el DV solo si existe.
+ */
+private fun buildConsumidorFinal(ctx: InvoiceFEContext): TheFactoryHkaCliente {
+    val cliente = ctx.cliente
+    val identificacion = cliente.identificacion.trim().takeUnless(::isGenericIdentification)
+    val correo =
+        cliente.correo
+            ?.trim()
+            ?.takeIf { it.matches(EMAIL_PATTERN) && ctx.factura.tipoFactura != "factura_pos" }
+    return TheFactoryHkaCliente(
+        tipoClienteFE = CONSUMIDOR_FINAL,
+        tipoContribuyente = identificacion?.let { TIPO_CONTRIBUYENTE_NATURAL },
+        numeroRUC = identificacion,
+        digitoVerificadorRUC =
+            identificacion?.let { cliente.dv?.trim()?.takeIf { dv -> dv.isNotEmpty() && dv != DEFAULT_DV } },
+        razonSocial = cliente.nombre.trim().takeUnless(::isGenericName),
+        direccion = direccionFor(CONSUMIDOR_FINAL, cliente.direccion),
+        telefono1 = cliente.telefono?.trim()?.takeIf { it.matches(PHONE_PATTERN) },
+        correoElectronico1 = correo,
+        pais = cliente.paisIso?.takeIf { it.isNotBlank() } ?: DEFAULT_COUNTRY_ISO,
+    )
+}
+
+private fun isGenericIdentification(value: String): Boolean =
+    value.length < MIN_IDENTIFICATION_LENGTH || value.all { it == '0' || it == '-' }
+
+private fun isGenericName(value: String): Boolean {
+    val normalized = value.lowercase().filter { it.isLetter() }
+    return normalized.isEmpty() || normalized in GENERIC_NAMES
 }
 
 private fun direccionFor(
@@ -61,30 +108,6 @@ private fun direccionFor(
         else -> null
     }
 }
-
-private fun tipoContribuyenteFor(
-    esExtranjero: Boolean,
-    tipoClienteFE: String,
-    tipoContribuyente: String?,
-): String? =
-    when {
-        esExtranjero -> null
-        tipoClienteFE == "02" && tipoContribuyente in setOf("", "0", "2") -> "1"
-        tipoClienteFE == "02" -> "1"
-        else -> tipoContribuyente
-    }
-
-private fun dvFor(
-    esExtranjero: Boolean,
-    tipoClienteFE: String,
-    rawDv: String?,
-): String? =
-    when {
-        esExtranjero -> null
-        !rawDv.isNullOrBlank() -> rawDv.trim()
-        tipoClienteFE == "02" -> "00"
-        else -> "00"
-    }
 
 // RUC: si es extranjero, vaciar. Si tiene menos de 5 chars, enviar "00000"
 private fun rucFor(

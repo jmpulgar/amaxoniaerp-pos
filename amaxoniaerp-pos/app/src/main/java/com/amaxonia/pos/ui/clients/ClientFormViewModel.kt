@@ -190,6 +190,8 @@ class ClientFormViewModel(
                         withType.copy(foreignIdNumber = client.ruc, ruc = "")
                     type.id != ClientRules.EXTRANJERO && client.clientTypeId == ClientRules.EXTRANJERO && withType.ruc.isBlank() ->
                         withType.copy(ruc = client.foreignIdNumber, foreignIdNumber = "")
+                    // Consumidor final no lleva DV (no se valida con la DGI).
+                    type.id == ClientRules.CONSUMIDOR_FINAL -> withType.copy(dv = "")
                     else -> withType
                 }
             }
@@ -240,13 +242,15 @@ class ClientFormViewModel(
         _state.update { it.copy(isLookingUp = true, lookupMessage = null, existingClient = null) }
         lookupJob =
             viewModelScope.launch {
-                clientRepository.lookupClient(identification, taxpayer).fold(
+                clientRepository.lookupClient(identification, taxpayer, client.clientTypeId).fold(
                     onSuccess = { result -> applyLookup(identification, result) },
-                    onFailure = {
+                    onFailure = { error ->
                         _state.update {
                             it.copy(
                                 isLookingUp = false,
-                                lookupMessage = "No se pudo verificar la identificación. Complete los datos manualmente.",
+                                lookupMessage =
+                                    "No se pudo verificar la identificación (${error.message ?: "sin detalle"}). " +
+                                        "Complete los datos manualmente.",
                             )
                         }
                     },

@@ -23,10 +23,10 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.amaxonia.pos.ui.theme.PosPalette
-import com.amaxonia.pos.ui.theme.cartBrandGradient
 
 /**
- * Botón primario de acción con gradiente fluido de marca.
+ * Botón primario de acción. Por defecto usa el color primario de marca sólido (sin gradiente,
+ * para no saturar la interfaz); acepta un [gradient] explícito solo para casos puntuales.
  *
  * Resuelve el problema de renderizado de Material 3 donde aplicar elevación sobre
  * un fondo transparente dibuja una sombra gris rectangular interior ("cuadrados").
@@ -44,7 +44,7 @@ fun PosGradientButton(
     contentPadding: PaddingValues = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
     content: @Composable RowScope.() -> Unit,
 ) {
-    val activeGradient = gradient ?: Brush.horizontalGradient(cartBrandGradient())
+    val activeGradient = gradient ?: SolidColor(MaterialTheme.colorScheme.primary)
     val shadowColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
 
     Button(

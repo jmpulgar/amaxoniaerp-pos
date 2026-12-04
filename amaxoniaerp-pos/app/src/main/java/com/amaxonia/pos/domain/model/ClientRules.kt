@@ -23,7 +23,8 @@ enum class ClientField {
  * Panamá (como el formulario de cliente del ERP administrativo):
  *  - 1 Contribuyente / 3 Gobierno: identificación, DV, natural/jurídico y
  *    provincia/distrito/corregimiento. Gobierno sólo jurídico.
- *  - 2 Consumidor final: sólo nombre; cédula opcional.
+ *  - 2 Consumidor final: todo opcional (nombre, cédula, DV) y sin consulta a la
+ *    DGI. Si el cliente da sus datos se guardan tal cual, sin exigir DV.
  *  - 4 Extranjero: identificación/pasaporte, tipo y país.
  * Venezuela: nombre y RIF/cédula con prefijo V/E/J/G/P/C; dirección si es J/G/C.
  * Correo y teléfono siempre opcionales, con formato validado.
@@ -94,6 +95,12 @@ object ClientRules {
         clientTypeId: Int,
     ): Boolean = requiresDv(countryCode, clientTypeId)
 
+    /** Panamá: el consumidor final puede quedar sin nombre (normativa DGI). */
+    fun requiresName(
+        countryCode: String,
+        clientTypeId: Int,
+    ): Boolean = isVenezuela(countryCode) || clientTypeId != CONSUMIDOR_FINAL
+
     fun requiresIdentification(
         countryCode: String,
         clientTypeId: Int,
@@ -120,7 +127,8 @@ object ClientRules {
         client: Client,
     ): Map<ClientField, String> {
         val errors = linkedMapOf<ClientField, String>()
-        validateCommon(client, errors)
+        val nameRequired = isVenezuela(countryCode) || client.clientTypeId != CONSUMIDOR_FINAL
+        validateCommon(client, errors, nameRequired)
         if (isVenezuela(countryCode)) validateVenezuela(client, errors) else validatePanama(client, errors)
         return errors
     }
@@ -197,9 +205,10 @@ object ClientRules {
     private fun validateCommon(
         client: Client,
         errors: MutableMap<ClientField, String>,
+        nameRequired: Boolean,
     ) {
         val name = client.firstName.trim()
-        if (name.isEmpty()) {
+        if (name.isEmpty() && nameRequired) {
             errors[ClientField.NAME] = "El nombre es obligatorio"
         } else if (name.length > NAME_MAX) {
             errors[ClientField.NAME] = "Máximo $NAME_MAX caracteres"

@@ -17,8 +17,6 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -138,17 +136,7 @@ private fun ClientFormTopAppBar(
 
 @Composable
 private fun ClientFormError(message: String) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
-    ) {
-        Text(
-            text = message,
-            modifier = Modifier.padding(16.dp),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onErrorContainer,
-        )
-    }
+    ClientErrorBanner(message = message)
 }
 
 @Composable
@@ -162,6 +150,7 @@ private fun GeneralInformationSection(
         }
         ClientTypeField(state, viewModel)
         TaxpayerTypeField(state, viewModel)
+        ConsumidorFinalNotice(state)
     }
 }
 

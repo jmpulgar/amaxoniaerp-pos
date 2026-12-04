@@ -51,10 +51,14 @@ interface ClientRepository {
         sellerId: Int?,
     ): Result<Client> = Result.failure(UnsupportedOperationException("createClient not implemented"))
 
-    /** Busca la identificación en la empresa y, en Panamá, en la DGI. Requiere conexión. */
+    /**
+     * Busca la identificación en la empresa y, en Panamá, en la DGI (salvo consumidor
+     * final, [clientTypeId] = 2, que no se valida contra la DGI). Requiere conexión.
+     */
     suspend fun lookupClient(
         identification: String,
         taxpayerType: TaxpayerType?,
+        clientTypeId: Int? = null,
     ): Result<ClientLookupResult> = Result.failure(UnsupportedOperationException("lookupClient not implemented"))
 
     suspend fun deleteClient(id: String): Result<Unit>

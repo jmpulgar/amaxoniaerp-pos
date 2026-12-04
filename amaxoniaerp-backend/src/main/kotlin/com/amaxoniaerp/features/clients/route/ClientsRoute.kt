@@ -168,8 +168,9 @@ internal class ClientsHandlers(
             val ctx = call.resolveCompanyRequestContext() ?: return@run
             val identification = call.request.queryParameters["identification"].orEmpty()
             val taxpayerTypeId = call.request.queryParameters["taxpayerTypeId"]?.toIntOrNull()
+            val clientTypeId = call.request.queryParameters["clientTypeId"]?.toIntOrNull()
             val companyDb = ctx.connectDatabase()
-            call.respond(lookupService.lookup(companyDb, ctx.countryCode, identification, taxpayerTypeId))
+            call.respond(lookupService.lookup(companyDb, ctx.countryCode, identification, taxpayerTypeId, clientTypeId))
         }
 
     suspend fun crear(call: ApplicationCall) =
