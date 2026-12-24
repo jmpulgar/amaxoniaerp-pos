@@ -1,9 +1,8 @@
 package com.amaxoniaerp.features.auth.domain
 
+import com.amaxoniaerp.core.database.CompanyDirectory
 import com.amaxoniaerp.core.database.DatabaseManager
-import com.amaxoniaerp.features.auth.data.AuthRepository
 import com.amaxoniaerp.features.companies.data.CompanyRepository
-import com.amaxoniaerp.features.companies.domain.parseCompanyCodes
 import com.auth0.jwt.JWT
 import com.auth0.jwt.algorithms.Algorithm
 
@@ -12,38 +11,21 @@ import com.auth0.jwt.algorithms.Algorithm
  */
 class AuthService(
     private val jwtConfig: com.amaxoniaerp.JwtConfig,
+    private val directories: (String) -> List<CompanyDirectory> = DatabaseManager::directories,
 ) {
     /**
-     * Autentica un usuario contra la BD de configuración del país.
+     * Autentica un usuario contra los directorios de empresas del país y junta las que puede abrir.
      */
     suspend fun login(
         username: String,
         password: String,
         countryCode: String,
     ): LoginResponse {
-        // Obtener BD de configuración del país
-        val configDatabase = DatabaseManager.getConfigDatabase(countryCode)
+        val accesses = DirectoryLogin(directories(countryCode), ::loadCompanies).accesses(username, password)
+        if (accesses.isEmpty()) throw AuthenticationException("Credenciales inválidas")
 
-        // Crear repositorios
-        val authRepository = AuthRepository(configDatabase)
-        val companyRepository = CompanyRepository(configDatabase)
-
-        // Autenticar usuario
-        val user =
-            authRepository.authenticate(username, password)
-                ?: throw AuthenticationException("Credenciales inválidas")
-
-        // Cargar empresas disponibles
-        val companyCodes = parseCompanyCodes(user.companyCodesRaw)
-        val companies =
-            if (companyCodes.isEmpty()) {
-                emptyList()
-            } else {
-                companyRepository.loadCompanies(companyCodes)
-            }
-
-        // Crear token con metadata del país
-        val token = createIdentityToken(user, countryCode)
+        val user = accesses.first().user
+        val token = createIdentityToken(user, countryCode, accesses.associate { it.directoryKey to it.user.id })
 
         return LoginResponse(
             token = token,
@@ -53,15 +35,21 @@ class AuthService(
                     username = user.username,
                     role = user.role,
                 ),
-            companies = companies,
+            companies = accesses.flatMap { it.companies }.distinctBy { it.id },
             countryCode = countryCode,
             schemaType = getSchemaTypeForCountry(countryCode),
         )
     }
 
+    private suspend fun loadCompanies(
+        directory: CompanyDirectory,
+        companyCodes: List<Int>,
+    ) = CompanyRepository(directory.configDatabase).loadCompanies(companyCodes, directory::includes)
+
     private fun createIdentityToken(
         user: UserRecord,
         countryCode: String,
+        directoryUsers: Map<String, Int>,
     ): String =
         JWT
             .create()
@@ -73,6 +61,7 @@ class AuthService(
             .withClaim("role", user.role ?: "")
             .withClaim("level_id", user.levelId ?: 0)
             .withClaim("country_code", countryCode)
+            .withClaim(CLAIM_DIRECTORY_USERS, directoryUsers)
             .withClaim("schema_type", getSchemaTypeForCountry(countryCode))
             .sign(Algorithm.HMAC256(jwtConfig.secret))
 
@@ -81,4 +70,9 @@ class AuthService(
             "VE" -> "TYPE_B"
             else -> "TYPE_A" // PA
         }
+
+    companion object {
+        /** Id del usuario en cada directorio de empresas donde inició sesión. */
+        const val CLAIM_DIRECTORY_USERS = "directory_users"
+    }
 }

@@ -67,6 +67,7 @@ import com.amaxonia.kiosk.ui.components.KioskIconButton
 import com.amaxonia.kiosk.ui.components.KioskImage
 import com.amaxonia.kiosk.ui.components.foodGlyphFor
 import com.amaxonia.kiosk.ui.components.kioskPressable
+import com.amaxonia.kiosk.ui.components.priceText
 import com.amaxonia.kiosk.ui.components.secondaryText
 import com.amaxonia.kiosk.ui.diningmode.MODE_DINE_IN
 import com.amaxonia.kiosk.ui.diningmode.MODE_TAKEAWAY
@@ -355,7 +356,7 @@ private fun CartLineRow(
             if (line.quantity > 1) {
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    text = stringResource(R.string.review_unit_price, line.unitPrice.toDisplayString()),
+                    text = stringResource(R.string.review_unit_price, line.unitPrice.priceText()),
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.onSurfaceVariant,
                 )
@@ -363,7 +364,7 @@ private fun CartLineRow(
         }
         Spacer(modifier = Modifier.width(20.dp))
         Column(horizontalAlignment = Alignment.End) {
-            AnimatedContent(targetState = lineTotal.toDisplayString(), label = "line_total") { value ->
+            AnimatedContent(targetState = lineTotal.priceText(), label = "line_total") { value ->
                 Text(
                     text = value,
                     style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Black),
@@ -498,7 +499,7 @@ private fun ReviewBottomBar(
                     modifier = Modifier.weight(1f),
                 )
                 Column(horizontalAlignment = Alignment.End) {
-                    AnimatedContent(targetState = total.toDisplayString(), label = "review_total") { value ->
+                    AnimatedContent(targetState = total.priceText(), label = "review_total") { value ->
                         Text(text = value, style = MaterialTheme.typography.headlineLarge, color = colors.primary)
                     }
                     if (secondaryTotal.isNotBlank()) {
@@ -508,7 +509,7 @@ private fun ReviewBottomBar(
             }
             val pay: @Composable (Modifier) -> Unit = { buttonModifier ->
                 KioskButton(
-                    text = stringResource(R.string.review_pay, total.toDisplayString()),
+                    text = stringResource(R.string.review_pay, total.priceText()),
                     onClick = onCheckout,
                     height = ActionButtonHeight,
                     modifier = buttonModifier,
@@ -553,6 +554,6 @@ private fun TotalsRow(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.weight(1f),
         )
-        Text(text = amount.toDisplayString(), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+        Text(text = amount.priceText(), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
     }
 }

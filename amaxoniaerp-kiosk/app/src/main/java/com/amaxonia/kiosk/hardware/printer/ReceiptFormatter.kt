@@ -1,80 +1,108 @@
 package com.amaxonia.kiosk.hardware.printer
 
 import com.amaxonia.kiosk.core.network.KioskPaymentResponse
+import com.amaxonia.kiosk.core.network.KioskReceipt
+import com.amaxonia.kiosk.ui.components.displayText
 
 object ReceiptFormatter {
     private const val LINE_WIDTH = 48
 
     fun formatCustomerReceipt(payment: KioskPaymentResponse): String {
-        val sb = StringBuilder()
         val receipt = payment.receipt
+        val taxId = if (receipt.isVenezuela) "RIF" else "RUC"
+        return buildString {
+            appendHeader(receipt, taxId)
+            appendOrder(receipt, taxId)
+            appendItems(receipt)
+            appendTotals(receipt)
+            appendPayment(receipt)
+            appendFiscalData(payment)
+            appendLine("=".repeat(LINE_WIDTH))
+            appendLine(center("¡Gracias por su visita!"))
+        }
+    }
 
-        // Header
-        sb.appendLine(center(receipt.companyName))
+    private val KioskReceipt.isVenezuela: Boolean
+        get() = country.equals("VE", ignoreCase = true)
+
+    private fun StringBuilder.appendHeader(
+        receipt: KioskReceipt,
+        taxId: String,
+    ) {
+        appendLine(center(receipt.companyName))
         if (!receipt.ruc.isNullOrBlank()) {
-            val rucText = if (!receipt.dv.isNullOrBlank()) "RUC: ${receipt.ruc}-${receipt.dv}" else "RUC: ${receipt.ruc}"
-            sb.appendLine(center(rucText))
+            appendLine(center(if (!receipt.dv.isNullOrBlank()) "$taxId: ${receipt.ruc}-${receipt.dv}" else "$taxId: ${receipt.ruc}"))
         }
         if (!receipt.address.isNullOrBlank()) {
-            sb.appendLine(center(receipt.address))
+            appendLine(center(receipt.address))
         }
-        sb.appendLine("=".repeat(LINE_WIDTH))
+        appendLine("=".repeat(LINE_WIDTH))
+    }
 
-        // Order Info
-        sb.appendLine(center("*** ORDEN: ${receipt.orderNumber} ***"))
-        sb.appendLine("MODALIDAD: ${receipt.diningMode}")
+    private fun StringBuilder.appendOrder(
+        receipt: KioskReceipt,
+        taxId: String,
+    ) {
+        appendLine(center("*** ORDEN: ${receipt.orderNumber} ***"))
+        appendLine("MODALIDAD: ${receipt.diningMode}")
         if (!receipt.tableTent.isNullOrBlank()) {
-            sb.appendLine("PORTAMESA / MESA: #${receipt.tableTent}")
+            appendLine("PORTAMESA / MESA: #${receipt.tableTent}")
         }
-        sb.appendLine("CLIENTE: ${receipt.customerName}")
-        sb.appendLine("ID / RUC: ${receipt.customerId}")
-        sb.appendLine("FECHA: ${receipt.date}")
-        sb.appendLine("-".repeat(LINE_WIDTH))
+        appendLine("CLIENTE: ${receipt.customerName}")
+        appendLine("ID / $taxId: ${receipt.customerId}")
+        appendLine("FECHA: ${receipt.date}")
+        appendLine("-".repeat(LINE_WIDTH))
+    }
 
-        // Items
-        sb.appendLine(twoColumns("DESCRIPCION", "TOTAL"))
-        sb.appendLine("-".repeat(LINE_WIDTH))
+    private fun StringBuilder.appendItems(receipt: KioskReceipt) {
+        appendLine(twoColumns("DESCRIPCION", "TOTAL"))
+        appendLine("-".repeat(LINE_WIDTH))
         receipt.lines.forEach { line ->
-            val desc = "${line.qty}x ${line.description}"
-            sb.appendLine(twoColumns(desc, line.total))
-            line.modifiers.forEach { mod ->
-                sb.appendLine("   + $mod")
-            }
+            appendLine(twoColumns("${line.qty}x ${line.description}", line.total))
+            line.modifiers.forEach { mod -> appendLine("   + $mod") }
         }
-        sb.appendLine("-".repeat(LINE_WIDTH))
+        appendLine("-".repeat(LINE_WIDTH))
+    }
 
-        // Totals
-        sb.appendLine(twoColumns("SUBTOTAL:", receipt.subtotal))
-        sb.appendLine(twoColumns("IMPUESTO:", receipt.tax))
-        sb.appendLine(twoColumns("TOTAL A PAGAR:", receipt.total))
-        sb.appendLine("-".repeat(LINE_WIDTH))
-
-        // Payment Info
-        sb.appendLine("METODO DE PAGO: ${receipt.paymentBrand} ****${receipt.paymentLast4}")
-        sb.appendLine("AUT: ${receipt.paymentAuthCode}   REF: ${receipt.paymentReference}")
-
-        // Fiscal Data
-        sb.appendLine("-".repeat(LINE_WIDTH))
-        if (payment.invoice != null) {
-            val invoice = payment.invoice
-            sb.appendLine(center("FACTURA FISCAL: ${invoice.codFactura}"))
-            if (!invoice.cufe.isNullOrBlank()) {
-                sb.appendLine("CUFE: ${invoice.cufe}")
-            }
-            if (!invoice.fechaRecepcionDGI.isNullOrBlank()) {
-                sb.appendLine("FECHA DGI: ${invoice.fechaRecepcionDGI}")
-            }
-            if (!invoice.numeroControl.isNullOrBlank()) {
-                sb.appendLine("N° CONTROL: ${invoice.numeroControl}")
-            }
-        } else if (payment.status == "PAID_PENDING_INVOICE") {
-            sb.appendLine(center("*** PAGO PENDIENTE DE FACTURAR ***"))
-            sb.appendLine(center("Conserve este comprobante para su factura."))
+    private fun StringBuilder.appendTotals(receipt: KioskReceipt) {
+        appendLine(twoColumns("SUBTOTAL:", receipt.subtotal))
+        appendLine(twoColumns("IMPUESTO:", receipt.tax))
+        appendLine(twoColumns("TOTAL A PAGAR:", receipt.total))
+        receipt.charge?.let { charge ->
+            appendLine(twoColumns("TOTAL PAGADO:", charge.displayText()))
+            appendLine(twoColumns("TASA:", charge.rate))
         }
+        appendLine("-".repeat(LINE_WIDTH))
+    }
 
-        sb.appendLine("=".repeat(LINE_WIDTH))
-        sb.appendLine(center("¡Gracias por su visita!"))
-        return sb.toString()
+    /** Some terminals (Venezuela) do not tell the card digits nor the authorization. */
+    private fun StringBuilder.appendPayment(receipt: KioskReceipt) {
+        val card = if (receipt.paymentLast4.isBlank()) "" else " ****${receipt.paymentLast4}"
+        val authorization = if (receipt.paymentAuthCode.isBlank()) "" else "AUT: ${receipt.paymentAuthCode}   "
+        appendLine("METODO DE PAGO: ${receipt.paymentBrand}$card")
+        appendLine("${authorization}REF: ${receipt.paymentReference}")
+        appendLine("-".repeat(LINE_WIDTH))
+    }
+
+    private fun StringBuilder.appendFiscalData(payment: KioskPaymentResponse) {
+        val invoice = payment.invoice
+        if (invoice == null) {
+            if (payment.status == "PAID_PENDING_INVOICE") {
+                appendLine(center("*** PAGO PENDIENTE DE FACTURAR ***"))
+                appendLine(center("Conserve este comprobante para su factura."))
+            }
+            return
+        }
+        if (payment.receipt.isVenezuela) {
+            // In Venezuela only a fiscal printer issues the fiscal invoice; this slip must not claim to be one.
+            appendLine(center("CONTROL INTERNO: ${invoice.codFactura}"))
+            appendLine(center("ESTE TICKET NO ES UNA FACTURA FISCAL"))
+        } else {
+            appendLine(center("FACTURA FISCAL: ${invoice.codFactura}"))
+        }
+        listOf("CUFE" to invoice.cufe, "FECHA DGI" to invoice.fechaRecepcionDGI, "N° CONTROL" to invoice.numeroControl)
+            .filterNot { (_, value) -> value.isNullOrBlank() }
+            .forEach { (label, value) -> appendLine("$label: $value") }
     }
 
     fun formatKitchenTicket(payment: KioskPaymentResponse): String {

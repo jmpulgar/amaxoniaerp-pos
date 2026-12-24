@@ -7,7 +7,7 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
-@Database(entities = [PendingPayment::class], version = 3, exportSchema = false)
+@Database(entities = [PendingPayment::class], version = 4, exportSchema = false)
 abstract class KioskDatabase : RoomDatabase() {
     abstract fun pendingPaymentDao(): PendingPaymentDao
 
@@ -30,9 +30,18 @@ abstract class KioskDatabase : RoomDatabase() {
                 }
             }
 
+        /** v3 → v4: what the staff needs to look a lost charge up on the terminal. */
+        val MIGRATION_3_4: Migration =
+            object : Migration(3, 4) {
+                override fun migrate(db: SupportSQLiteDatabase) {
+                    db.execSQL("ALTER TABLE `pending_payments` ADD COLUMN `orderNumber` TEXT")
+                    db.execSQL("ALTER TABLE `pending_payments` ADD COLUMN `chargeText` TEXT")
+                }
+            }
+
         /** Registers every schema migration; Room is never allowed to fall back to a destructive rebuild. */
         fun withMigrations(builder: RoomDatabase.Builder<KioskDatabase>): RoomDatabase.Builder<KioskDatabase> =
-            builder.addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+            builder.addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
 
         fun build(context: Context): KioskDatabase {
             return withMigrations(

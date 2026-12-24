@@ -25,9 +25,13 @@ object CheckoutFlowPolicy {
         PaymentMethod.available(
             configured = config?.paymentMethods ?: listOf(PaymentMethod.CARD.wireName),
             cardTerminalAvailable = cardTerminalAvailable,
-            hasCardOptions = !config?.cardOptions.isNullOrEmpty(),
+            hasCardOptions = cardOptions(config).isNotEmpty(),
         )
 
-    /** Card methods listed on the method screen (one tile each); empty = a single generic card tile. */
-    fun cardOptions(config: KioskConfigResponse?): List<KioskCardOption> = config?.cardOptions.orEmpty()
+    /**
+     * Card methods listed on the method screen (one tile each); empty = a single generic card tile.
+     * With a terminal the caja already decides how its payments are registered, so nothing is asked.
+     */
+    fun cardOptions(config: KioskConfigResponse?): List<KioskCardOption> =
+        if (config == null || config.cardTerminal != null || config.manualCardPayment == false) emptyList() else config.cardOptions
 }

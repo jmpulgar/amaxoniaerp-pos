@@ -10,6 +10,12 @@ import org.jetbrains.exposed.sql.selectAll
 import org.jetbrains.exposed.sql.transactions.transaction
 
 class AssetsRepository {
+    /** País del servidor que publica los archivos de la empresa (el de su directorio). */
+    fun hostCountry(
+        countryCode: String,
+        companyDb: String,
+    ): String = DatabaseManager.directoryOf(countryCode, companyDb).hostCountryCode
+
     private fun resolveDb(
         countryCode: String,
         companyDb: String,

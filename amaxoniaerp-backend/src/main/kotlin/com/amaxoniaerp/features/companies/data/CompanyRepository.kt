@@ -13,7 +13,11 @@ import org.jetbrains.exposed.sql.selectAll
 open class CompanyRepository(
     private val database: Database,
 ) {
-    suspend fun loadCompanies(companyCodes: List<Int>): List<CompanyResponse> {
+    /** @param includes filtra por `nomempresa.bd` (p. ej. sólo las empresas de un país). */
+    suspend fun loadCompanies(
+        companyCodes: List<Int>,
+        includes: (String?) -> Boolean = { true },
+    ): List<CompanyResponse> {
         if (companyCodes.isEmpty()) return emptyList()
 
         return dbQuery(database) {
@@ -38,6 +42,7 @@ open class CompanyRepository(
             CompaniesTable
                 .selectAll()
                 .where { (CompaniesTable.codigo inList companyCodes) and (CompaniesTable.admisActivo eq true) }
+                .filter { includes(it[CompaniesTable.bd]) }
                 .map { row ->
                     val code = row[CompaniesTable.codigo]
                     CompanyResponse(

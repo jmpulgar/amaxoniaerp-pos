@@ -1,11 +1,10 @@
 package com.amaxoniaerp.features.companies.domain
 
 import com.amaxoniaerp.JwtConfig
+import com.amaxoniaerp.core.database.CompanyDirectory
 import com.amaxoniaerp.core.database.DatabaseManager
 import com.amaxoniaerp.features.auth.data.AuthRepository
-import com.amaxoniaerp.features.auth.domain.AuthenticationException
 import com.amaxoniaerp.features.auth.domain.AuthorizationException
-import com.amaxoniaerp.features.auth.domain.NotFoundException
 import com.amaxoniaerp.features.companies.data.CompanyRepository
 import com.auth0.jwt.JWT
 import com.auth0.jwt.algorithms.Algorithm
@@ -15,24 +14,30 @@ import com.auth0.jwt.algorithms.Algorithm
  */
 class CompanyService(
     private val jwtConfig: JwtConfig,
+    private val directories: (String) -> List<CompanyDirectory> = DatabaseManager::directories,
+    private val companyRif: suspend (CompanyDirectory, CompanyConfig, String) -> String? = { directory, company, countryCode ->
+        CompanyRepository(directory.configDatabase).loadCompanyRifByAdminDb(company.adminDb, countryCode)
+    },
 ) {
     /**
      * Selecciona una empresa y genera token de sesión.
+     *
+     * @param directoryUsers id del usuario en cada directorio donde inició sesión; vacío en tokens
+     * anteriores a esa información (entonces [userId] es el del directorio principal del país).
      */
     suspend fun selectCompany(
         userId: Int,
         companyId: Int,
         countryCode: String,
+        directoryUsers: Map<String, Int> = emptyMap(),
     ): CompanySelectResponse {
-        // Obtener BD de configuración del país
-        val configDatabase = DatabaseManager.getConfigDatabase(countryCode)
-
-        // Crear repositorios
-        val authRepository = AuthRepository(configDatabase)
-        val companyRepository = CompanyRepository(configDatabase)
-
-        val user = loadAuthorizedUser(authRepository, userId, companyId)
-        val (company, rif) = loadSelectableCompany(companyRepository, companyId, countryCode)
+        val countryDirectories = directories(countryCode)
+        val userIds = directoryUsers.ifEmpty { mapOf(countryDirectories.first().key to userId) }
+        val selection =
+            CompanySelection(countryDirectories, userIds) { directory, id -> AuthRepository(directory.configDatabase).loadUserById(id) }
+        val (directory, user, company) = selection.select(companyId)
+        if (!company.admisActivo) throw AuthorizationException("Empresa no disponible para POS")
+        val rif = companyRif(directory, company, countryCode)
 
         // Crear token de empresa
         val token = createCompanyToken(user, company, countryCode)
@@ -52,38 +57,6 @@ class CompanyService(
             countryCode = countryCode,
             schemaType = getSchemaTypeForCountry(countryCode),
         )
-    }
-
-    private suspend fun loadAuthorizedUser(
-        authRepository: AuthRepository,
-        userId: Int,
-        companyId: Int,
-    ): com.amaxoniaerp.features.auth.domain.UserRecord {
-        val user =
-            authRepository.loadUserById(userId)
-                ?: throw AuthenticationException("Token inválido o usuario no encontrado")
-
-        val companyCodes = parseCompanyCodes(user.companyCodesRaw)
-        if (!companyCodes.contains(companyId)) {
-            throw AuthorizationException("Usuario no tiene acceso a esta empresa")
-        }
-        return user
-    }
-
-    private suspend fun loadSelectableCompany(
-        companyRepository: CompanyRepository,
-        companyId: Int,
-        countryCode: String,
-    ): Pair<CompanyConfig, String?> {
-        val company =
-            companyRepository.loadCompanyConfig(companyId)
-                ?: throw NotFoundException("Empresa no encontrada")
-        val rif = companyRepository.loadCompanyRifByAdminDb(company.adminDb, countryCode)
-
-        if (!company.admisActivo) {
-            throw AuthorizationException("Empresa no disponible para POS")
-        }
-        return company to rif
     }
 
     private fun createCompanyToken(

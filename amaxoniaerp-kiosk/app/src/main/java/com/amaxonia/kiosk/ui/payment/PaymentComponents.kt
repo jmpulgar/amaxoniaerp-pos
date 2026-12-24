@@ -54,22 +54,25 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.amaxonia.kiosk.R
 import com.amaxonia.kiosk.core.money.Money
+import com.amaxonia.kiosk.core.network.KioskChargeDto
 import com.amaxonia.kiosk.core.network.KioskCurrencyConfig
 import com.amaxonia.kiosk.ui.components.Depth
 import com.amaxonia.kiosk.ui.components.KioskHeader
 import com.amaxonia.kiosk.ui.components.ScrollableFillColumn
 import com.amaxonia.kiosk.ui.components.centeredMaxWidth
+import com.amaxonia.kiosk.ui.components.displayText
+import com.amaxonia.kiosk.ui.components.priceText
+import com.amaxonia.kiosk.ui.components.secondaryText
 import com.amaxonia.kiosk.ui.components.softShadow
 import com.amaxonia.kiosk.ui.theme.FlowBlueDeep
 import com.amaxonia.kiosk.ui.theme.FlowSuccess
 import com.amaxonia.kiosk.ui.theme.KioskColors
 import com.amaxonia.kiosk.ui.theme.LocalHighContrast
 import com.amaxonia.kiosk.ui.theme.SurfaceWhite
-import java.math.BigDecimal
 
 private const val URGENT_SECONDS = 15
 private const val PULSE_MS = 900
-private const val SECONDARY_DEFAULT_SYMBOL = "Bs"
+private const val LONG_AMOUNT = 12
 private const val MUTED_ALPHA = 0.8f
 private val LARGE_RING = 160.dp
 private val ActionsMaxWidth = 960.dp
@@ -87,27 +90,25 @@ fun PaymentHeader(
 }
 
 /**
- * The amount to pay, huge and white on the deep brand gradient, with the optional
- * secondary-currency reference underneath. [compact] trims paddings for tight layouts.
+ * The amount to pay, huge and white on the deep brand gradient. When the order is charged in another
+ * currency ([charge], fixed by the server), that is the big amount, the same one the terminal shows,
+ * and the price goes underneath as reference. [compact] trims paddings for tight layouts.
  */
 @Composable
 fun AmountHero(
     total: Money?,
     currency: KioskCurrencyConfig,
     modifier: Modifier = Modifier,
+    charge: KioskChargeDto? = null,
     compact: Boolean = false,
 ) {
+    val price = total?.priceText()
+    val main = charge?.displayText() ?: price ?: "—"
     val secondary =
-        remember(total, currency) {
-            val rate = runCatching { BigDecimal(currency.rate) }.getOrDefault(BigDecimal.ZERO)
-            if (total == null || currency.secondary == null) {
-                ""
-            } else {
-                total.toSecondaryCurrency(
-                    rate,
-                    currency.secondary ?: SECONDARY_DEFAULT_SYMBOL,
-                )
-            }
+        if (charge != null) {
+            stringResource(R.string.payflow_price_reference, price.orEmpty())
+        } else {
+            remember(total, currency) { total?.secondaryText(currency).orEmpty() }
         }
     val shape = MaterialTheme.shapes.large
     Column(
@@ -125,9 +126,11 @@ fun AmountHero(
             color = SurfaceWhite.copy(alpha = if (LocalHighContrast.current) 1f else MUTED_ALPHA),
         )
         Text(
-            text = total?.toDisplayString() ?: "—",
-            style = if (compact) MaterialTheme.typography.displayMedium else MaterialTheme.typography.displayLarge,
+            text = main,
+            style =
+                if (compact || main.length > LONG_AMOUNT) MaterialTheme.typography.displayMedium else MaterialTheme.typography.displayLarge,
             color = SurfaceWhite,
+            textAlign = TextAlign.Center,
         )
         if (secondary.isNotBlank()) {
             Text(

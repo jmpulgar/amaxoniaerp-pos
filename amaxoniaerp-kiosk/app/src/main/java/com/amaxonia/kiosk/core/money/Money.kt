@@ -88,7 +88,7 @@ data class Money(
                 decimalSeparator = '.'
             }
         val formatter = DecimalFormat("#,##0.00", symbols)
-        return "Ref. $symbol ${formatter.format(converted)}"
+        return "$symbol ${formatter.format(converted)}"
     }
 
     override fun compareTo(other: Money): Int {

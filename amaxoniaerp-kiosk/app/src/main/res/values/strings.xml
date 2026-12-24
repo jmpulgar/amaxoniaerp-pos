@@ -228,4 +228,11 @@
     <string name="a11y_language">Idioma</string>
     <string name="a11y_spanish">Español</string>
     <string name="a11y_english">English</string>
+    <string name="admin_review_payments">Pagos por verificar (%1$d)</string>
+    <string name="admin_review_title">Pagos por verificar</string>
+    <string name="admin_review_help">Se perdió la respuesta del punto de pago. Busca cada cobro en el punto y elige qué pasó.</string>
+    <string name="admin_review_empty">No hay pagos por verificar.</string>
+    <string name="admin_review_reference">Referencia del punto</string>
+    <string name="admin_review_charged">Sí se cobró</string>
+    <string name="admin_review_not_charged">No se cobró</string>
 </resources>

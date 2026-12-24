@@ -19,7 +19,9 @@ object KioskOrderTable : Table("kiosco_pedido") {
     val numeroPedidoDiario = integer("numero_pedido_diario")
     val codigoPedido = varchar("codigo_pedido", S.VARCHAR_LENGTH_20)
     val fecha = date("fecha")
-    val estado = varchar("estado", S.VARCHAR_LENGTH_30) // COTIZADO, PAGADO, FACTURADO, PAGADO_SIN_FACTURA, ANULADO, RECHAZADO
+
+    // COTIZADO, POR_VERIFICAR, PAGADO, FACTURADO, PAGADO_SIN_FACTURA, ANULADO, RECHAZADO
+    val estado = varchar("estado", S.VARCHAR_LENGTH_30) // ver KioskOrderEstado
     val modalidad = varchar("modalidad", S.VARCHAR_LENGTH_20) // COMER_AQUI, PARA_LLEVAR
     val portamesa = varchar("portamesa", S.VARCHAR_LENGTH_10).nullable()
     val idCliente = varchar("id_cliente", S.VARCHAR_LENGTH_36)
@@ -94,6 +96,13 @@ object KioskParametrosTable : Table("parametros_generales") {
     val banner2 = varchar("banner_2", S.VARCHAR_LENGTH_255).nullable()
     val banner3 = varchar("banner_3", S.VARCHAR_LENGTH_255).nullable()
     val menu1 = varchar("menu_1", S.VARCHAR_LENGTH_255).nullable()
+    val paisId = integer("pais_id").nullable()
+}
+
+/** `item.visible_pos`, lo que edita Flow; [com.amaxoniaerp.features.items.data.ItemsTableVE] mapea la columna vieja `vidible_pos`. */
+object KioskItemVisibilityTable : Table("item") {
+    val idItem = integer("id_item")
+    val visiblePos = varchar("visible_pos", 1)
 }
 
 /**

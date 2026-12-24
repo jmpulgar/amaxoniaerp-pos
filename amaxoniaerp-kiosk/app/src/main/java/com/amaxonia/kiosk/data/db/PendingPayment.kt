@@ -23,9 +23,18 @@ data class PendingPayment(
     val method: String = "CARD",
     /** Card payment method chosen on the kiosk (`caja_forma_pago.id_forma_pago`). Added in schema v3. */
     val paymentMethodId: Int? = null,
+    /** Order number and charged amount as the customer saw them, to find the charge on the terminal. Schema v4. */
+    val orderNumber: String? = null,
+    val chargeText: String? = null,
 ) {
     companion object {
         const val STATUS_PENDING = "PENDING"
         const val STATUS_SYNCED = "SYNCED"
+
+        /** Written before the terminal is asked to charge; still here after a restart = the answer was lost. */
+        const val STATUS_CHARGING = "CHARGING"
+
+        /** Nobody knows whether the terminal charged; the staff has to check it. */
+        const val STATUS_UNVERIFIED = "UNVERIFIED"
     }
 }

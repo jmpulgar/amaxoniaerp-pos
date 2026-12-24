@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.amaxonia.kiosk.core.money.Money
 import com.amaxonia.kiosk.core.network.KioskCardOption
+import com.amaxonia.kiosk.core.network.KioskChargeDto
 import com.amaxonia.kiosk.core.network.KioskCurrencyConfig
 import com.amaxonia.kiosk.domain.cart.OrderGraph
 import com.amaxonia.kiosk.domain.checkout.QuoteOrderUseCase
@@ -29,6 +30,8 @@ sealed interface PaymentMethodStep {
 data class PaymentMethodUiState(
     val step: PaymentMethodStep = PaymentMethodStep.Quoting,
     val total: Money? = null,
+    /** Amount in the currency it is charged in, when it is not the one of the prices. */
+    val charge: KioskChargeDto? = null,
     val currency: KioskCurrencyConfig = KioskCurrencyConfig(),
     val methods: List<PaymentMethod> = emptyList(),
     /** Company card methods (VISA, MASTERCARD...): CARD shows one tile per option instead of one generic tile. */
@@ -94,6 +97,7 @@ class PaymentMethodViewModel(
                             it.copy(
                                 step = PaymentMethodStep.Ready,
                                 total = Money.fromString(quote.total),
+                                charge = quote.charge,
                                 currency = orderGraph.currencyConfig.value,
                             )
                         }

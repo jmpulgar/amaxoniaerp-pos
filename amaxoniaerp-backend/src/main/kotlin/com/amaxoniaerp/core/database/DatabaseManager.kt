@@ -63,6 +63,10 @@ data class CountryDbConfig(
  * Todas las conexiones son Lazy y bajo demanda.
  */
 object DatabaseManager {
+    /** Flow (administrativo.amaxoniaerp.com) es el servidor configurado para Panamá. */
+    private const val FLOW_HOST_COUNTRY = "PA"
+    private const val VE_FLOW_DIRECTORY = "VE_FLOW"
+
     private val logger by lazy { org.slf4j.LoggerFactory.getLogger(DatabaseManager::class.java) }
 
     /** Lookup inyectado: (key) -> value. Prioridad env vars (12-factor), luego .env en desarrollo. */
@@ -77,6 +81,12 @@ object DatabaseManager {
             "PA" to loadCountryConfig(getEnv, "PA", "Panamá"),
         )
     }
+
+    /** Empresas de Venezuela que ya viven en el directorio de Flow. */
+    private val flowVenezuela =
+        FlowCompaniesByCountry(FlowCompaniesByCountry.PAIS_ID_VENEZUELA) { paisId ->
+            FlowCompaniesByCountry.query(getConfigDatabase(FLOW_HOST_COUNTRY), paisId)
+        }
 
     // Cache de DataSources y Databases Exposed
     private val configDataSources = mutableMapOf<String, HikariDataSource>()
@@ -156,6 +166,39 @@ object DatabaseManager {
         }
     }
 
+    /** Directorios de empresas del país, en orden de prioridad. Ver [CompanyDirectory]. */
+    fun directories(countryCode: String): List<CompanyDirectory> {
+        val upperCode = countryCode.uppercase()
+        val own = CompanyDirectory(key = upperCode, hostCountryCode = upperCode, openConfigDatabase = { getConfigDatabase(upperCode) })
+        if (upperCode != "VE") return listOf(own)
+        val flow =
+            CompanyDirectory(
+                key = VE_FLOW_DIRECTORY,
+                hostCountryCode = FLOW_HOST_COUNTRY,
+                openConfigDatabase = { getConfigDatabase(FLOW_HOST_COUNTRY) },
+                companiesOfCountry = flowVenezuela::get,
+            )
+        return listOf(own, flow)
+    }
+
+    /** Directorio donde vive la base de una empresa; el propio del país si ningún otro la reclama. */
+    fun directoryOf(
+        countryCode: String,
+        companyDbName: String,
+    ): CompanyDirectory {
+        val directories = directories(countryCode)
+        return directories.drop(1).firstOrNull { it.includes(companyDbName) } ?: directories.first()
+    }
+
+    /** Servidor de la empresa con la zona horaria de su país, aunque el directorio sea compartido. */
+    private fun companyServerConfig(
+        countryCode: String,
+        companyDbName: String,
+    ): CountryDbConfig =
+        countryConfigs
+            .getValue(directoryOf(countryCode, companyDbName).hostCountryCode)
+            .copy(countryCode = countryCode)
+
     /**
      * Fallback: Connect to company database assuming default country (VE).
      * Use the two-parameter overload [connectToCompanyDb] when the country is known.
@@ -172,15 +215,14 @@ object DatabaseManager {
         val upperCode = countryCode.uppercase()
         val cacheKey = "$upperCode:$companyDbName"
 
-        val config =
-            countryConfigs[upperCode]
-                ?: throw IllegalArgumentException("País no soportado: $countryCode")
+        require(upperCode in countryConfigs) { "País no soportado: $countryCode" }
 
         return synchronized(companyDatabases) {
             companyDatabases.getOrPut(cacheKey) {
                 val dataSource =
                     companyDataSources.getOrPut(cacheKey) {
-                        logger.info("Creando pool de conexión para COMPANY DB $companyDbName en $upperCode")
+                        val config = companyServerConfig(upperCode, companyDbName)
+                        logger.info("Creando pool de conexión para COMPANY DB $companyDbName en $upperCode (${config.host})")
                         createDataSource(
                             config.buildCompanyJdbcUrl(companyDbName),
                             config.user,

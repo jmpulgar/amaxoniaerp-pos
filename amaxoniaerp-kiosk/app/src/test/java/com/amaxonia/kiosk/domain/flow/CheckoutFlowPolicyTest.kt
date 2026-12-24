@@ -1,6 +1,7 @@
 package com.amaxonia.kiosk.domain.flow
 
 import com.amaxonia.kiosk.core.network.KioskCardOption
+import com.amaxonia.kiosk.core.network.KioskCardTerminalConfig
 import com.amaxonia.kiosk.core.network.KioskConfigResponse
 import com.amaxonia.kiosk.core.network.KioskHttpClientFactory
 import com.amaxonia.kiosk.domain.payment.PaymentMethod
@@ -47,6 +48,22 @@ class CheckoutFlowPolicyTest {
         assertEquals(listOf(PaymentMethod.CARD, PaymentMethod.YAPPY), CheckoutFlowPolicy.availablePaymentMethods(withCards, false))
         assertEquals(listOf(49), CheckoutFlowPolicy.cardOptions(withCards).map { it.id })
         assertEquals(emptyList<KioskCardOption>(), CheckoutFlowPolicy.cardOptions(null))
+    }
+
+    @Test
+    fun `where only a terminal may charge there is no manual card payment`() {
+        val cards = listOf(KioskCardOption(id = 49, name = "VISA", siglas = "TDC"))
+        val venezuela = KioskConfigResponse(paymentMethods = listOf("CARD"), cardOptions = cards, manualCardPayment = false)
+        assertEquals(emptyList<PaymentMethod>(), CheckoutFlowPolicy.availablePaymentMethods(venezuela, false))
+        assertEquals(listOf(PaymentMethod.CARD), CheckoutFlowPolicy.availablePaymentMethods(venezuela, true))
+
+        val withTerminal =
+            KioskConfigResponse(cardOptions = cards, cardTerminal = KioskCardTerminalConfig(driver = "sunmi_ve", host = "192.168.1.186"))
+        assertEquals(
+            "the caja decides how its terminal is registered",
+            emptyList<KioskCardOption>(),
+            CheckoutFlowPolicy.cardOptions(withTerminal),
+        )
     }
 
     @Test

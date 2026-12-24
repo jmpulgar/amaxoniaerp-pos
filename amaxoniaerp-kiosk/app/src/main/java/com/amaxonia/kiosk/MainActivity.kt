@@ -47,10 +47,14 @@ import com.amaxonia.kiosk.hardware.printer.ReceiptFormatter
 import com.amaxonia.kiosk.ui.accessibility.AccessibilityActions
 import com.amaxonia.kiosk.ui.accessibility.KioskChrome
 import com.amaxonia.kiosk.ui.admin.AdminMenuDialog
+import com.amaxonia.kiosk.ui.admin.PaymentReviewDialog
+import com.amaxonia.kiosk.ui.admin.PaymentReviewViewModel
 import com.amaxonia.kiosk.ui.attract.AttractScreen
 import com.amaxonia.kiosk.ui.attract.AttractViewModel
 import com.amaxonia.kiosk.ui.cajasetup.CajaSetupScreen
 import com.amaxonia.kiosk.ui.cajasetup.CajaSetupViewModel
+import com.amaxonia.kiosk.ui.components.LocalPriceSymbol
+import com.amaxonia.kiosk.ui.components.priceSymbol
 import com.amaxonia.kiosk.ui.customer.CustomerIdScreen
 import com.amaxonia.kiosk.ui.customer.CustomerIdViewModel
 import com.amaxonia.kiosk.ui.customizer.CustomizerScreen
@@ -166,9 +170,12 @@ fun KioskRoot(appGraph: AppGraph) {
             context.createConfigurationContext(localizedConfig)
         }
 
+    val currency by appGraph.orderGraph.currencyConfig.collectAsStateWithLifecycle()
+
     CompositionLocalProvider(
         LocalConfiguration provides localizedConfig,
         LocalContext provides localizedContext,
+        LocalPriceSymbol provides currency.priceSymbol,
     ) {
         // Maps the 1080x1920 design canvas onto the real window, whatever its density or font scale.
         KioskScaledCanvas {
@@ -271,6 +278,10 @@ fun KioskNavHost(
         }
     }
     val isLockTaskActive by appGraph.lockTaskController.isLockTaskActive.collectAsStateWithLifecycle()
+    var showPaymentReview by remember { mutableStateOf(false) }
+    val paymentReview = viewModel { PaymentReviewViewModel(appGraph.paymentReviewUseCase) }
+    val paymentReviewState by paymentReview.uiState.collectAsStateWithLifecycle()
+    LaunchedEffect(showAdminMenu, showPaymentReview) { paymentReview.refresh() }
     val completedOrder by appGraph.completedOrderState.collectAsStateWithLifecycle()
     val catalog by appGraph.catalogState.collectAsStateWithLifecycle()
     val accessibilityState by appGraph.accessibilityManager.state.collectAsStateWithLifecycle()
@@ -294,6 +305,11 @@ fun KioskNavHost(
                     .filter { it.isNotBlank() }
                     .joinToString(" · ")
                     .ifBlank { null },
+            unverifiedPayments = paymentReviewState.payments.size,
+            onReviewPayments = {
+                showAdminMenu = false
+                showPaymentReview = true
+            },
             onChangeCaja = {
                 showAdminMenu = false
                 cajaRejected = false
@@ -315,7 +331,7 @@ fun KioskNavHost(
                 showAdminMenu = false
                 completedOrder?.let { order ->
                     coroutineScope.launch {
-                        appGraph.printer.printReceipt(order.paymentResponse)
+                        appGraph.printer.printReceipt(order.paymentResponse, order.cardVoucher)
                     }
                 }
             },
@@ -330,6 +346,14 @@ fun KioskNavHost(
                 }
             },
             onDismiss = { showAdminMenu = false },
+        )
+    }
+    if (showPaymentReview) {
+        PaymentReviewDialog(
+            uiState = paymentReviewState,
+            onCharged = paymentReview::confirmCharged,
+            onNotCharged = paymentReview::confirmNotCharged,
+            onDismiss = { showPaymentReview = false },
         )
     }
 
@@ -573,10 +597,13 @@ fun KioskNavHost(
             PauseIdleWhile(appGraph, paymentState.isPaymentInFlight)
             // Back = the on-screen cancel (cancels the terminal); ignored once the card is approved.
             BackHandler { paymentViewModel.cancelPayment { navController.popBackStack() } }
+            val simulatorWaiting by appGraph.simulatedTerminal.isWaiting.collectAsStateWithLifecycle()
             PaymentScreen(
                 viewModel = paymentViewModel,
                 onPaid = completeOrder,
                 onBack = { navController.popBackStack() },
+                onUnverified = endSession,
+                onSimulatedAnswer = if (simulatorWaiting) appGraph.simulatedTerminal::answer else null,
             )
         }
 
@@ -611,7 +638,7 @@ fun KioskNavHost(
                 var printFailed by remember { mutableStateOf(false) }
                 var printing by remember { mutableStateOf(true) }
                 LaunchedEffect(order.orderNumber) {
-                    printFailed = appGraph.printer.printReceipt(order.paymentResponse).isFailure
+                    printFailed = appGraph.printer.printReceipt(order.paymentResponse, order.cardVoucher).isFailure
                     printing = false
                 }
                 OrderNumberScreen(

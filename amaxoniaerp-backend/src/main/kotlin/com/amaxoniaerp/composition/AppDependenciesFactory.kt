@@ -15,7 +15,9 @@ import com.amaxoniaerp.features.kiosk.application.PlaceKioskOrderService
 import com.amaxoniaerp.features.kiosk.application.UnlockRateLimiter
 import com.amaxoniaerp.features.kiosk.application.YappySessionManager
 import com.amaxoniaerp.features.kiosk.data.KioskCajaRepository
+import com.amaxoniaerp.features.kiosk.data.KioskCardTerminalRepository
 import com.amaxoniaerp.features.kiosk.data.KioskCatalogRepository
+import com.amaxoniaerp.features.kiosk.data.KioskChargeStore
 import com.amaxoniaerp.features.kiosk.data.KioskComboRepository
 import com.amaxoniaerp.features.kiosk.data.KioskConfigRepository
 import com.amaxoniaerp.features.kiosk.data.KioskOrderRepository
@@ -123,7 +125,7 @@ private fun buildKioskDependencies(
     val schemaInspector = KioskSchemaInspector()
     val settingsRepository = KioskSettingsRepository(schemaInspector)
     val comboRepository = KioskComboRepository(schemaInspector)
-    val kioskOrderRepository = KioskOrderRepository(comboRepository)
+    val kioskOrderRepository = KioskOrderRepository(comboRepository, KioskChargeStore(schemaInspector))
     val kioskYappyService =
         KioskYappyService(
             kioskOrderRepository = kioskOrderRepository,
@@ -139,6 +141,7 @@ private fun buildKioskDependencies(
             processSaleUseCase = processSaleUseCase,
             yappyPaymentVerifier = kioskYappyService,
             kioskSettingsRepository = settingsRepository,
+            cardTerminalRepository = KioskCardTerminalRepository(schemaInspector),
         )
     val kioskService =
         KioskService(
@@ -149,7 +152,7 @@ private fun buildKioskDependencies(
             schemaInspector = schemaInspector,
             kioskSettingsRepository = settingsRepository,
             kioskConfigRepository = KioskConfigRepository(settingsRepository),
-            kioskCatalogRepository = KioskCatalogRepository(comboRepository),
+            kioskCatalogRepository = KioskCatalogRepository(comboRepository, schemaInspector),
             kioskOrderRepository = kioskOrderRepository,
             placeKioskOrderService = placeKioskOrderService,
             kioskYappyService = kioskYappyService,

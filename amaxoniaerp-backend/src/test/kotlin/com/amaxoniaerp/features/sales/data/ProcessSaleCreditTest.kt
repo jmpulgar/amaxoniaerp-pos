@@ -361,7 +361,6 @@ class ProcessSaleCreditTest {
             it[codAlmacen] = 1
             it[abrMonedaBase] = "VES"
             it[monedaBase] = 1
-            it[multiMoneda] = "No"
             it[monedaSecundaria] = 1
             it[abrMonedaSecundaria] = "VES"
             it[igtf] = null

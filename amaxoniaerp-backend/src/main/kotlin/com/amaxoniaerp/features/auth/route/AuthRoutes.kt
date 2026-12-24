@@ -112,9 +112,18 @@ private suspend fun selectCompany(
             userId = userId,
             companyId = request.companyId,
             countryCode = countryCode,
+            directoryUsers = principal.directoryUsers(),
         )
     call.respond(response)
 }
+
+private fun JWTPrincipal.directoryUsers(): Map<String, Int> =
+    payload
+        .getClaim(AuthService.CLAIM_DIRECTORY_USERS)
+        .asMap()
+        .orEmpty()
+        .mapNotNull { (directory, id) -> (id as? Number)?.let { directory to it.toInt() } }
+        .toMap()
 
 // Las extensiones de claims del JWT (getCountryCode/getSchemaType/getAdminDb)
 // viven en `com.amaxoniaerp.core.tenant` para que el seam de tenant no dependa

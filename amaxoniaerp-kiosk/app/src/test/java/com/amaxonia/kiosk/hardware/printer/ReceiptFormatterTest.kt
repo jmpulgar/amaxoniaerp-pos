@@ -1,9 +1,11 @@
 package com.amaxonia.kiosk.hardware.printer
 
+import com.amaxonia.kiosk.core.network.KioskChargeDto
 import com.amaxonia.kiosk.core.network.KioskInvoiceInfo
 import com.amaxonia.kiosk.core.network.KioskPaymentResponse
 import com.amaxonia.kiosk.core.network.KioskReceipt
 import com.amaxonia.kiosk.core.network.KioskReceiptLine
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -82,6 +84,32 @@ class ReceiptFormatterTest {
         assertTrue(formatted.contains("AUT987654"))
         assertTrue(formatted.contains("FACTURA FISCAL: FAC-2026-0001"))
         assertTrue(formatted.contains("CUFE: CUFE-PANAMA-998877665544332211"))
+    }
+
+    @Test
+    fun `Venezuela prints what was charged in bolivares and never claims to be a fiscal invoice`() {
+        val receipt =
+            samplePayment.receipt.copy(
+                country = "VE",
+                charge = KioskChargeDto(amount = "13590.92", currency = "Bs.", rate = "1015.76414489"),
+                paymentBrand = "PUNTO SUNMI",
+                paymentLast4 = "",
+                paymentAuthCode = "",
+                paymentReference = "004512",
+            )
+        val formatted =
+            ReceiptFormatter.formatCustomerReceipt(
+                samplePayment.copy(receipt = receipt, invoice = KioskInvoiceInfo("00001234")),
+            )
+
+        assertTrue(formatted.contains("RIF: 155688941-2-2018-42"))
+        assertTrue(formatted.contains("Bs. 13,590.92"))
+        assertTrue(formatted.contains("1015.76414489"))
+        assertTrue(formatted.contains("METODO DE PAGO: PUNTO SUNMI\nREF: 004512"))
+        assertTrue(formatted.contains("CONTROL INTERNO: 00001234"))
+        assertTrue(formatted.contains("NO ES UNA FACTURA FISCAL"))
+        assertFalse(formatted.contains("FACTURA FISCAL: "))
+        assertFalse(formatted.contains("RUC"))
     }
 
     @Test

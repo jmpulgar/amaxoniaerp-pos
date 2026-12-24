@@ -2,7 +2,9 @@ package com.amaxoniaerp.features.kiosk.application
 
 import com.amaxoniaerp.features.kiosk.data.KioskCajaRepository
 import com.amaxoniaerp.features.kiosk.data.KioskCardOptionRepository
+import com.amaxoniaerp.features.kiosk.data.KioskCardTerminalRepository
 import com.amaxoniaerp.features.kiosk.data.KioskCatalogRepository
+import com.amaxoniaerp.features.kiosk.data.KioskChargeStore
 import com.amaxoniaerp.features.kiosk.data.KioskComboRepository
 import com.amaxoniaerp.features.kiosk.data.KioskConfigRepository
 import com.amaxoniaerp.features.kiosk.data.KioskCustomerRepository
@@ -14,6 +16,7 @@ import com.amaxoniaerp.features.kiosk.domain.KioskConfigResponse
 import com.amaxoniaerp.features.kiosk.domain.KioskPayResponse
 import com.amaxoniaerp.features.kiosk.domain.KioskPaymentMethod
 import com.amaxoniaerp.features.kiosk.domain.KioskPaymentRequest
+import com.amaxoniaerp.features.kiosk.domain.KioskPaymentReviewResponse
 import com.amaxoniaerp.features.kiosk.domain.KioskQuoteRequest
 import com.amaxoniaerp.features.kiosk.domain.KioskQuoteResponse
 import com.amaxoniaerp.features.kiosk.domain.KioskRequestContext
@@ -57,16 +60,20 @@ class KioskService(
     private val schemaInspector: KioskSchemaInspector = KioskSchemaInspector(),
     private val kioskSettingsRepository: KioskSettingsRepository = KioskSettingsRepository(schemaInspector),
     private val kioskConfigRepository: KioskConfigRepository = KioskConfigRepository(kioskSettingsRepository),
-    private val kioskCatalogRepository: KioskCatalogRepository = KioskCatalogRepository(KioskComboRepository(schemaInspector)),
-    private val kioskOrderRepository: KioskOrderRepository = KioskOrderRepository(KioskComboRepository(schemaInspector)),
+    private val kioskCatalogRepository: KioskCatalogRepository =
+        KioskCatalogRepository(KioskComboRepository(schemaInspector), schemaInspector),
+    private val kioskOrderRepository: KioskOrderRepository =
+        KioskOrderRepository(KioskComboRepository(schemaInspector), KioskChargeStore(schemaInspector)),
     private val placeKioskOrderService: PlaceKioskOrderService =
         PlaceKioskOrderService(kioskOrderRepository = kioskOrderRepository, kioskSettingsRepository = kioskSettingsRepository),
     private val kioskYappyService: KioskYappyService? = null,
     private val kioskCajaRepository: KioskCajaRepository = KioskCajaRepository(),
     private val kioskCustomerRepository: KioskCustomerRepository = KioskCustomerRepository(),
 ) {
-    // Sin estado y sin dependencias: no se inyecta (el constructor ya está en el límite de parámetros).
+    // Sin estado y sin dependencias propias: no se inyectan (el constructor ya está en el límite de parámetros).
     private val kioskCardOptionRepository = KioskCardOptionRepository()
+    private val cardTerminalRepository = KioskCardTerminalRepository(schemaInspector)
+    private val paymentReviewService = KioskPaymentReviewService(kioskOrderRepository)
 
     private val json =
         Json {
@@ -157,15 +164,23 @@ class KioskService(
                     countryCode = kioskContext.countryCode,
                     companyDb = kioskContext.companyDb,
                 )
+            val cardTerminal = cardTerminalRepository.find(database, kioskContext.countryCode, kioskContext.idCaja)
+            val terminalRequired = kioskContext.countryCode.uppercase() in KioskCardTerminalRepository.COUNTRIES
             val yappyAvailable = kioskYappyService?.isAvailable(database, kioskContext) == true
             val paymentMethods =
-                if (yappyAvailable) {
-                    listOf(KioskPaymentMethod.CARD, KioskPaymentMethod.YAPPY)
-                } else {
-                    listOf(KioskPaymentMethod.CARD)
+                buildList {
+                    if (cardTerminal != null || !terminalRequired) add(KioskPaymentMethod.CARD)
+                    if (yappyAvailable) add(KioskPaymentMethod.YAPPY)
                 }
-            val cardOptions = kioskCardOptionRepository.list(database)
-            val unversioned = baseConfig.copy(paymentMethods = paymentMethods, cardOptions = cardOptions, version = 0)
+            val unversioned =
+                baseConfig.copy(
+                    paymentMethods = paymentMethods,
+                    // Con punto de pago la forma de registro la fija la caja: no se le pregunta al cliente.
+                    cardOptions = if (terminalRequired) emptyList() else kioskCardOptionRepository.list(database),
+                    cardTerminal = cardTerminal?.toDto(),
+                    manualCardPayment = if (terminalRequired) false else null,
+                    version = 0,
+                )
             val contentHash = sha256(json.encodeToString(KioskConfigResponse.serializer(), unversioned))
             // version deriva del contenido: cambia solo cuando cambia la configuración.
             val config = unversioned.copy(version = contentHash.take(VERSION_HEX_DIGITS).toInt(HEX_RADIX))
@@ -225,6 +240,24 @@ class KioskService(
                     request = request,
                 )
             }
+        }
+
+    /** Se perdió la respuesta del punto de pago: el pedido queda POR_VERIFICAR (ver [KioskPaymentReviewService]). */
+    suspend fun markPaymentUnknown(
+        kioskContext: KioskRequestContext,
+        orderId: String,
+    ): Result<KioskPaymentReviewResponse> =
+        runCatching {
+            paymentReviewService.markUnknown(requireKioskOrderTables(kioskContext), kioskContext, orderId)
+        }
+
+    /** El personal revisó el punto y no se cobró: el pedido se anula. */
+    suspend fun discardPayment(
+        kioskContext: KioskRequestContext,
+        orderId: String,
+    ): Result<KioskPaymentReviewResponse> =
+        runCatching {
+            paymentReviewService.discard(requireKioskOrderTables(kioskContext), kioskContext, orderId)
         }
 
     suspend fun createYappyQr(

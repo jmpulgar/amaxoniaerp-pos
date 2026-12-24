@@ -284,6 +284,44 @@ class PaymentViewModelTest {
         }
 
     @Test
+    fun `a terminal that cannot cancel shows no countdown and ignores the cancel`() =
+        runTest(dispatcher) {
+            terminal = FakePaymentTerminal(canCancel = false)
+            coEvery { checkoutUseCase.payWithCard(quote, any()) } coAnswers {
+                delay(120_000)
+                CheckoutResult.PaymentDeclined("51")
+            }
+            val vm = viewModel()
+            advanceTimeBy(CARD_PAYMENT_TIMEOUT_SECONDS * 1000L + 1)
+
+            assertEquals(PaymentStep.AwaitingTerminal, vm.uiState.value.step)
+            assertTrue("the idle timer must wait for the terminal", vm.uiState.value.isPaymentInFlight)
+            var left = false
+            vm.cancelPayment { left = true }
+            runCurrent()
+            assertFalse(left)
+
+            advanceUntilIdle()
+            assertEquals(PaymentStep.Declined("51"), vm.uiState.value.step)
+        }
+
+    @Test
+    fun `a lost answer shows the order number and offers no way to pay again`() =
+        runTest(dispatcher) {
+            terminal = FakePaymentTerminal(canCancel = false)
+            coEvery { checkoutUseCase.payWithCard(quote, any()) } returns CheckoutResult.PaymentUnverified("K1-042")
+            val vm = viewModel()
+            advanceUntilIdle()
+
+            assertEquals(PaymentStep.Unverified("K1-042"), vm.uiState.value.step)
+            assertFalse(vm.uiState.value.canLeave)
+            var left = false
+            vm.cancelPayment { left = true }
+            runCurrent()
+            assertFalse(left)
+        }
+
+    @Test
     fun `clearing the ViewModel mid-payment cancels the terminal (no leaked payment)`() =
         runTest(dispatcher) {
             coEvery { checkoutUseCase.payWithCard(quote, any()) } coAnswers {

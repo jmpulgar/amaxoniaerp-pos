@@ -65,7 +65,6 @@ private fun selectParametrosRow(parametrosTable: com.amaxoniaerp.features.compan
                 parametrosTable.abrMonedaBase,
                 parametrosTable.porcentajeImpuestoPrincipal,
                 parametrosTable.defaultIdFormaPagoFactura,
-                parametrosTableVE.multiMoneda,
                 parametrosTableVE.monedaSecundaria,
                 parametrosTableVE.abrMonedaSecundaria,
             )
@@ -90,14 +89,7 @@ private fun loadCurrencyConfig(
     parametrosRow: ResultRow?,
 ): CurrencyConfig {
     val parametrosTableVE = parametrosTable as? ParametrosGeneralesTableVE
-    val multiMonedaFromParams =
-        parametrosTableVE != null &&
-            (
-                parametrosRow
-                    ?.get(parametrosTableVE.multiMoneda)
-                    ?.equals("Si", ignoreCase = true)
-                    ?: false
-            )
+    val usaMultimoneda = parametrosRow != null && parametrosTable.usaMultimoneda(parametrosRow)
 
     val monedaBase = parametrosRow?.get(parametrosTable.monedaBase) ?: 1
     val abrMonedaBase =
@@ -117,7 +109,7 @@ private fun loadCurrencyConfig(
 
     val tasasTableVE = TasasCambioTableFactory.forCountry(countryCode) as? TasasCambioTableVE
     val tasaActual =
-        if (multiMonedaFromParams && tasasTableVE != null) {
+        if (usaMultimoneda && tasasTableVE != null) {
             tasasTableVE
                 .select(tasasTableVE.id, tasasTableVE.tasaInversa)
                 .where {
@@ -134,7 +126,7 @@ private fun loadCurrencyConfig(
     val resolvedIdTasa = idTasaResolvedFromRow(tasaActual, tasasTableVE)
 
     return CurrencyConfig(
-        multiMoneda = if (multiMonedaFromParams) "SI" else "NO",
+        multiMoneda = if (usaMultimoneda) "SI" else "NO",
         tasa = resolvedTasa,
         idTasa = resolvedIdTasa,
         monedaBase = monedaBase,

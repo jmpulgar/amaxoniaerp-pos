@@ -1,19 +1,12 @@
 package com.amaxoniaerp.features.kiosk.data
 
 import com.amaxoniaerp.core.database.dbQuery
-import com.amaxoniaerp.features.companies.data.ParametrosGeneralesTableFactory
-import com.amaxoniaerp.features.companies.data.ParametrosGeneralesTableVE
-import com.amaxoniaerp.features.companies.data.TasasCambioTableFactory
-import com.amaxoniaerp.features.companies.data.TasasCambioTableVE
 import com.amaxoniaerp.features.kiosk.domain.KioskConfigResponse
+import com.amaxoniaerp.features.kiosk.domain.KioskCurrency
 import com.amaxoniaerp.features.kiosk.domain.KioskCurrencyConfig
 import com.amaxoniaerp.features.kiosk.domain.KioskMediaItem
 import com.amaxoniaerp.features.kiosk.domain.KioskPaymentMethod
 import org.jetbrains.exposed.sql.Database
-import org.jetbrains.exposed.sql.SortOrder
-import org.jetbrains.exposed.sql.and
-import org.jetbrains.exposed.sql.selectAll
-import java.math.BigDecimal
 import java.net.URLEncoder
 
 /**
@@ -30,7 +23,11 @@ class KioskConfigRepository(
         companyDb: String,
     ): KioskConfigResponse {
         val settings = settingsRepository.load(database)
-        val currencyConfig = dbQuery(database) { resolveCurrencyConfig(countryCode) }
+        // Flow tiene empresas de varios países en el mismo servidor: con otro país se cobraría en la moneda equivocada.
+        check(settings.paisId != PAIS_ID_VENEZUELA || countryCode.equals("VE", ignoreCase = true)) {
+            "Esta empresa es de Venezuela. Cierre sesión y entre de nuevo eligiendo Venezuela como país."
+        }
+        val currencyConfig = dbQuery(database) { KioskCurrencyReader.read(countryCode) }.toConfig()
         val normalizedCountry = countryCode.uppercase()
 
         return KioskConfigResponse(
@@ -62,69 +59,16 @@ class KioskConfigRepository(
         )
     }
 
-    private fun resolveCurrencyConfig(countryCode: String): KioskCurrencyConfig {
-        val normalizedCountry = countryCode.uppercase()
-        if (normalizedCountry != "VE") {
-            return KioskCurrencyConfig(
-                base = "USD",
-                secondary = null,
-                rate = "1.0000",
-            )
-        }
-
-        // Venezuela
-        val paramsTable = ParametrosGeneralesTableFactory.forCountry("VE")
-        val paramsVE = paramsTable as? ParametrosGeneralesTableVE
-        val paramsRow = paramsTable.selectAll().limit(1).singleOrNull()
-
-        if (paramsVE == null || paramsRow == null) {
-            return KioskCurrencyConfig(
-                base = "USD",
-                secondary = null,
-                rate = "1.0000",
-            )
-        }
-
-        val multiMonedaVal = paramsRow[paramsVE.multiMoneda]
-        val multiMonedaEnabled = multiMonedaVal.equals("SI", ignoreCase = true) || multiMonedaVal == "1"
-
-        if (!multiMonedaEnabled) {
-            return KioskCurrencyConfig(
-                base = paramsRow[paramsVE.abrMonedaBase].ifBlank { "USD" },
-                secondary = null,
-                rate = "1.0000",
-            )
-        }
-
-        val monedaBaseId = paramsRow[paramsVE.monedaBase] ?: 1
-        val monedaSecundariaId = paramsRow[paramsVE.monedaSecundaria]
-        val secondaryAbr = paramsRow[paramsVE.abrMonedaSecundaria].ifBlank { "VES" }
-
-        val tasasTableVE = TasasCambioTableFactory.forCountry("VE") as? TasasCambioTableVE
-        val tasaRow =
-            if (tasasTableVE != null) {
-                tasasTableVE
-                    .selectAll()
-                    .where {
-                        (tasasTableVE.divisa eq monedaSecundariaId) and
-                            (tasasTableVE.monedabase eq monedaBaseId)
-                    }.orderBy(tasasTableVE.id to SortOrder.DESC)
-                    .limit(1)
-                    .singleOrNull()
-            } else {
-                null
-            }
-
-        val rateValue = tasaRow?.get(tasasTableVE!!.tasaInversa) ?: BigDecimal("1.0000")
-
-        return KioskCurrencyConfig(
-            base = "USD",
-            secondary = secondaryAbr,
-            rate = rateValue.stripTrailingZeros().toPlainString(),
+    private fun KioskCurrency.toConfig(): KioskCurrencyConfig =
+        KioskCurrencyConfig(
+            base = priceSymbol,
+            secondary = chargeSymbol.takeIf { exchange != null },
+            rate = exchange?.rate?.stripTrailingZeros()?.toPlainString() ?: NO_EXCHANGE_RATE,
         )
-    }
 }
 
+private const val PAIS_ID_VENEZUELA = 232
+private const val NO_EXCHANGE_RATE = "1.0000"
 private const val DEFAULT_CUSTOMER_CODE = "CF"
 private const val MEDIA_IMAGE = "IMAGE"
 private const val MEDIA_VIDEO = "VIDEO"

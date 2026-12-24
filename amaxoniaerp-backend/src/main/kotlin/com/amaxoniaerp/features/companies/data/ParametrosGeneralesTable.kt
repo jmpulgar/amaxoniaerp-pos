@@ -1,5 +1,6 @@
 package com.amaxoniaerp.features.companies.data
 
+import org.jetbrains.exposed.sql.ResultRow
 import org.jetbrains.exposed.sql.Table
 import com.amaxoniaerp.core.database.SchemaDimensions as S
 
@@ -21,15 +22,23 @@ abstract class BaseParametrosGeneralesTable(
     // moneda base existe en ambos pero con nombre de columna distinto en cada esquema
     val abrMonedaBase = varchar("moneda", S.VARCHAR_LENGTH_50)
     val monedaBase = integer("moneda_base").nullable()
+
+    /**
+     * Precios en una moneda (`moneda_secundaria`) y cobro en otra (`moneda_base`). Lo decide el país,
+     * igual que en Flow (`Capacidad::MULTIMONEDA`); el parámetro `multi_moneda` no se consulta porque
+     * hay empresas que facturan con tasa y lo tienen en "No".
+     */
+    open fun usaMultimoneda(row: ResultRow): Boolean = false
 }
 
 /** Venezuela: multimoneda + impresora fiscal + IGTF. */
 object ParametrosGeneralesTableVE : BaseParametrosGeneralesTable() {
-    val multiMoneda = varchar("multi_moneda", 2)
     val monedaSecundaria = integer("moneda_secundaria")
     val abrMonedaSecundaria = varchar("moneda_secundaria_abr", S.VARCHAR_LENGTH_50)
     val igtf = decimal("igtf", S.DECIMAL_PRECISION_10, S.DECIMAL_SCALE_6).nullable()
     val impresionDirecta = varchar("impresion_directa", 2) // "Si" / "No"
+
+    override fun usaMultimoneda(row: ResultRow): Boolean = row[monedaSecundaria] != row[monedaBase]
 }
 
 /** Panamá: sin multimoneda, sin IGTF, impresion_directa es tinyint. */

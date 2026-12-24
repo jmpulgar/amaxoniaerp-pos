@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.amaxonia.kiosk.core.money.Money
 import com.amaxonia.kiosk.core.network.KioskCardOption
+import com.amaxonia.kiosk.core.network.KioskChargeDto
 import com.amaxonia.kiosk.core.network.KioskCurrencyConfig
 import com.amaxonia.kiosk.core.network.KioskQuoteResponse
 import com.amaxonia.kiosk.domain.cart.OrderGraph
@@ -43,6 +44,15 @@ sealed interface PaymentStep {
     ) : PaymentStep
 
     /**
+     * The terminal is charging and only it can end the operation: no countdown and no cancel here,
+     * because leaving would not stop the charge.
+     */
+    data object AwaitingTerminal : PaymentStep
+
+    /** The terminal never answered. The customer must not pay again; the staff checks the terminal. */
+    data class Unverified(val orderNumber: String) : PaymentStep
+
+    /**
      * "Sin pasarela": no card terminal is connected, so the customer confirms the chosen card
      * method and the payment is registered manually (nothing is charged on the device).
      */
@@ -64,13 +74,23 @@ sealed interface PaymentStep {
 data class PaymentUiState(
     val step: PaymentStep = PaymentStep.Quoting,
     val totalAmount: Money? = null,
+    /** Exact amount sent to the terminal, when it is not in the currency of the prices. */
+    val charge: KioskChargeDto? = null,
     val currency: KioskCurrencyConfig = KioskCurrencyConfig(),
     /** Card method picked on the method screen (VISA, MASTERCARD...); null = generic card. */
     val cardOption: KioskCardOption? = null,
 ) {
     /** True while the payment runs on its own timeout (the idle timer must not interrupt it). */
     val isPaymentInFlight: Boolean
-        get() = step is PaymentStep.Quoting || step is PaymentStep.AwaitingPayment || step is PaymentStep.Processing
+        get() =
+            step is PaymentStep.Quoting ||
+                step is PaymentStep.AwaitingPayment ||
+                step is PaymentStep.AwaitingTerminal ||
+                step is PaymentStep.Processing
+
+    /** True when the customer may leave this screen without risking a second charge. */
+    val canLeave: Boolean
+        get() = !isPaymentInFlight && step !is PaymentStep.Completed && step !is PaymentStep.Unverified
 }
 
 /**
@@ -123,18 +143,24 @@ class PaymentViewModel(
                 if (isManual) {
                     manualQuote = quote
                     _uiState.update {
-                        it.copy(totalAmount = Money.fromString(quote.total), step = PaymentStep.AwaitingManualConfirmation)
+                        it.copy(
+                            totalAmount = Money.fromString(quote.total),
+                            charge = quote.charge,
+                            step = PaymentStep.AwaitingManualConfirmation,
+                        )
                     }
                     return@launch
                 }
+                val canCancel = paymentTerminal.canCancel
                 _uiState.update {
                     it.copy(
                         totalAmount = Money.fromString(quote.total),
-                        step = PaymentStep.AwaitingPayment(CARD_PAYMENT_TIMEOUT_SECONDS),
+                        charge = quote.charge,
+                        step = if (canCancel) PaymentStep.AwaitingPayment(CARD_PAYMENT_TIMEOUT_SECONDS) else PaymentStep.AwaitingTerminal,
                     )
                 }
                 checkoutSession.setCardPaymentInFlight(true)
-                startCountdown()
+                if (canCancel) startCountdown()
                 val result =
                     checkoutUseCase.payWithCard(
                         quote,
@@ -184,6 +210,11 @@ class PaymentViewModel(
                 is CheckoutResult.PaymentDeclined -> PaymentStep.Declined(result.reason)
                 is CheckoutResult.PaymentCancelled -> PaymentStep.Failed(PaymentFailure.CANCELLED)
                 is CheckoutResult.PaymentTerminalError -> PaymentStep.Failed(PaymentFailure.TERMINAL_ERROR, result.message)
+                is CheckoutResult.PaymentUnverified -> {
+                    // The order stays on hold in the server: this quote must never be charged again.
+                    checkoutSession.invalidateQuote()
+                    PaymentStep.Unverified(result.orderNumber)
+                }
                 is CheckoutResult.RegistrationFailed -> {
                     if (result.quoteExpired) manualQuote = null
                     PaymentStep.Failed(PaymentFailure.REGISTRATION_FAILED, result.message)
@@ -212,10 +243,12 @@ class PaymentViewModel(
             }
     }
 
-    /** Customer cancelled: stops the terminal and leaves. Ignored once the card was approved. */
+    /** Customer cancelled: stops the terminal and leaves. Ignored once the outcome is no longer up to the customer. */
     fun cancelPayment(onCancelled: () -> Unit) {
-        val step = _uiState.value.step
-        if (step is PaymentStep.Processing || step is PaymentStep.Completed) return
+        when (_uiState.value.step) {
+            is PaymentStep.Processing, is PaymentStep.Completed, is PaymentStep.AwaitingTerminal, is PaymentStep.Unverified -> return
+            else -> Unit
+        }
         countdownJob?.cancel()
         checkoutJob?.cancel()
         checkoutSession.setCardPaymentInFlight(false)

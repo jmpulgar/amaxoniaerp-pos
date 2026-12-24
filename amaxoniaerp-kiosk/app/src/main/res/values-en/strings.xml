@@ -224,4 +224,11 @@
     <string name="a11y_language">Language</string>
     <string name="a11y_spanish">Español</string>
     <string name="a11y_english">English</string>
+    <string name="admin_review_payments">Payments to check (%1$d)</string>
+    <string name="admin_review_title">Payments to check</string>
+    <string name="admin_review_help">The card terminal answer was lost. Find each charge on the terminal and choose what happened.</string>
+    <string name="admin_review_empty">There are no payments to check.</string>
+    <string name="admin_review_reference">Terminal reference</string>
+    <string name="admin_review_charged">It was charged</string>
+    <string name="admin_review_not_charged">Not charged</string>
 </resources>

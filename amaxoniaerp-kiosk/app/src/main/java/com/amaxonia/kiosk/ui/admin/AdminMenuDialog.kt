@@ -18,6 +18,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ExitToApp
 import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.rounded.Build
+import androidx.compose.material.icons.rounded.CreditCard
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.PointOfSale
@@ -56,6 +57,8 @@ fun AdminMenuDialog(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
     sessionLabel: String? = null,
+    unverifiedPayments: Int = 0,
+    onReviewPayments: () -> Unit = {},
 ) {
     val colors = MaterialTheme.colorScheme
     KioskDialog(onDismissRequest = onDismiss) {
@@ -91,6 +94,13 @@ fun AdminMenuDialog(
                 Spacer(modifier = Modifier.height(32.dp))
 
                 Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    if (unverifiedPayments > 0) {
+                        AdminActionRow(
+                            text = stringResource(R.string.admin_review_payments, unverifiedPayments),
+                            icon = Icons.Rounded.CreditCard,
+                            onClick = onReviewPayments,
+                        )
+                    }
                     AdminActionRow(
                         text = stringResource(R.string.admin_change_caja),
                         icon = Icons.Rounded.PointOfSale,

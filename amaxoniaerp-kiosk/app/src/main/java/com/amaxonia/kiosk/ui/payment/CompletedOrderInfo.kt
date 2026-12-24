@@ -15,6 +15,8 @@ data class CompletedOrderInfo(
     val tableTent: String?,
     val total: Money,
     val paymentResponse: KioskPaymentResponse,
+    /** Voucher text of the card terminal, printed with the receipt. */
+    val cardVoucher: String? = null,
 )
 
 /**
@@ -35,6 +37,7 @@ fun CheckoutResult.toCompletedOrderInfo(
                 tableTent = orderGraph.tableTent.value,
                 total = Money.fromString(quote.total),
                 paymentResponse = paymentResponse,
+                cardVoucher = payment.voucher,
             )
         is CheckoutResult.PaidPendingSync ->
             CompletedOrderInfo(
@@ -42,6 +45,7 @@ fun CheckoutResult.toCompletedOrderInfo(
                 diningMode = orderGraph.diningMode.value,
                 tableTent = orderGraph.tableTent.value,
                 total = Money.fromString(quote.total),
+                cardVoucher = payment.voucher,
                 paymentResponse =
                     KioskPaymentResponse(
                         orderNumber = quote.formattedOrderNumber,
@@ -73,6 +77,7 @@ fun CheckoutResult.toCompletedOrderInfo(
                                 paymentLast4 = payment.last4,
                                 paymentAuthCode = payment.authCode,
                                 paymentReference = payment.reference,
+                                charge = quote.charge,
                             ),
                     ),
             )

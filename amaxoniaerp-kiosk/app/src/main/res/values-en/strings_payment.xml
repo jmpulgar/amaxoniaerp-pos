@@ -68,4 +68,15 @@
     <string name="payflow_manual_notice_body">The payment will be recorded manually with this method and the invoice will be issued. Nothing is charged on this device.</string>
     <string name="payflow_manual_confirm">Confirm payment</string>
     <string name="payflow_manual_registration_failed_body">The payment and the electronic invoice could not be registered. Nothing was charged: please try again.</string>
+    <string name="payflow_price_reference">Ref. %1$s</string>
+    <string name="payflow_terminal_hint">Follow the steps on the card terminal</string>
+    <string name="payflow_terminal_cancel_hint">To cancel, use the card terminal</string>
+    <string name="payflow_unverified_title">We are checking your payment</string>
+    <string name="payflow_unverified_body">Do not use your card again. Tell the staff and show them this number:</string>
+    <string name="payflow_unverified_order">Order %1$s</string>
+    <string name="payflow_unverified_done">Got it</string>
+    <string name="payflow_simulator_title">Simulator: nothing is charged</string>
+    <string name="payflow_simulator_approve">Approve payment</string>
+    <string name="payflow_simulator_reject">Reject payment</string>
+    <string name="payflow_simulator_lost">Lose the connection</string>
 </resources>

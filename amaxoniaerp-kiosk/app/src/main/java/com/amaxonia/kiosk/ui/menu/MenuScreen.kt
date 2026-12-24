@@ -88,6 +88,7 @@ import com.amaxonia.kiosk.ui.components.KioskToast
 import com.amaxonia.kiosk.ui.components.displayName
 import com.amaxonia.kiosk.ui.components.foodGlyphFor
 import com.amaxonia.kiosk.ui.components.outline
+import com.amaxonia.kiosk.ui.components.priceText
 import com.amaxonia.kiosk.ui.components.secondaryText
 import com.amaxonia.kiosk.ui.components.softShadow
 import com.amaxonia.kiosk.ui.components.topHairline
@@ -775,7 +776,7 @@ private fun ProductCard(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = money.toDisplayString(),
+                        text = money.priceText(),
                         style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Black),
                         color = colors.primary,
                         maxLines = 1,
@@ -873,7 +874,7 @@ private fun OrderBar(
                     style = MaterialTheme.typography.labelMedium,
                     color = colors.onSurfaceVariant,
                 )
-                AnimatedContent(targetState = total.toDisplayString(), label = "cart_total") { value ->
+                AnimatedContent(targetState = total.priceText(), label = "cart_total") { value ->
                     Text(text = value, style = MaterialTheme.typography.headlineLarge, color = colors.onSurface)
                 }
                 if (secondaryTotal.isNotBlank()) {

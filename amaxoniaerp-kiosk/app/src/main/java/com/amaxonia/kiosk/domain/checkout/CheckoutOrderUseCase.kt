@@ -46,6 +46,11 @@ sealed interface CheckoutResult {
         val message: String,
     ) : CheckoutResult
 
+    /** The terminal never answered: the order is on hold until the staff checks it. Never charge it again. */
+    data class PaymentUnverified(
+        val orderNumber: String,
+    ) : CheckoutResult
+
     /**
      * Nothing was charged ("sin pasarela") and the backend did not register the sale / invoice.
      * [quoteExpired]: the order can no longer be paid and must be quoted again.
@@ -81,15 +86,35 @@ class CheckoutOrderUseCase(
     ): Result<KioskQuoteResponse> = apiClient.quoteOrder(idempotencyKey, request)
 
     /**
-     * Charges exactly `quote.total` on the card terminal. [onApproved] fires before the backend
+     * Charges exactly the amount fixed by the server quote. [onApproved] fires before the backend
      * registration; [paymentMethodId] is the card method the customer picked (null = default).
+     *
+     * A terminal that cannot cancel ([PaymentTerminal.canCancel]) keeps charging whatever the kiosk
+     * does, so the attempt is written down first and the answer is always awaited, even if the
+     * screen is gone: a charge is never lost nor repeated.
      */
     suspend fun payWithCard(
         quote: KioskQuoteResponse,
         onApproved: () -> Unit = {},
         paymentMethodId: Int? = null,
     ): CheckoutResult =
-        when (val payment = paymentTerminal.processPayment(Money.fromString(quote.total), quote.orderId)) {
+        if (paymentTerminal.canCancel) {
+            charge(quote, onApproved, paymentMethodId)
+        } else {
+            withContext(NonCancellable) {
+                pendingPaymentDao.insert(unansweredPayment(quote, paymentMethodId, PendingPayment.STATUS_CHARGING))
+                charge(quote, onApproved, paymentMethodId).also { result ->
+                    if (result.nothingCharged) pendingPaymentDao.delete(quote.orderId)
+                }
+            }
+        }
+
+    private suspend fun charge(
+        quote: KioskQuoteResponse,
+        onApproved: () -> Unit,
+        paymentMethodId: Int?,
+    ): CheckoutResult =
+        when (val payment = paymentTerminal.processPayment(Money.fromString(quote.amountToCharge), quote.orderId)) {
             is PaymentResult.Success -> {
                 onApproved()
                 registerPayment(quote, payment, PaymentMethod.CARD, paymentMethodId)
@@ -97,7 +122,20 @@ class CheckoutOrderUseCase(
             is PaymentResult.Declined -> CheckoutResult.PaymentDeclined(payment.reason)
             is PaymentResult.Cancelled -> CheckoutResult.PaymentCancelled
             is PaymentResult.Error -> CheckoutResult.PaymentTerminalError(payment.message)
+            is PaymentResult.Unknown -> {
+                val unanswered = unansweredPayment(quote, paymentMethodId, PendingPayment.STATUS_UNVERIFIED)
+                pendingPaymentDao.insert(unanswered.copy(lastError = payment.reason))
+                // Best effort: PaymentReviewUseCase tells the server again until it answers.
+                apiClient.markPaymentUnknown(quote.orderId)
+                CheckoutResult.PaymentUnverified(quote.formattedOrderNumber)
+            }
         }
+
+    private val CheckoutResult.nothingCharged: Boolean
+        get() =
+            this is CheckoutResult.PaymentDeclined ||
+                this is CheckoutResult.PaymentCancelled ||
+                this is CheckoutResult.PaymentTerminalError
 
     /**
      * "Sin pasarela": no card terminal is connected, so the card payment is registered as a manual
@@ -210,6 +248,30 @@ class CheckoutOrderUseCase(
         status = PendingPayment.STATUS_PENDING,
         method = method.wireName,
         paymentMethodId = paymentMethodId,
+        orderNumber = quote.formattedOrderNumber,
+        chargeText = quote.chargeText(),
+    )
+
+    private fun KioskQuoteResponse.chargeText(): String =
+        Money.fromString(amountToCharge).toDisplayString(charge?.let { "${it.currency} " }.orEmpty())
+
+    private fun unansweredPayment(
+        quote: KioskQuoteResponse,
+        paymentMethodId: Int?,
+        status: String,
+    ) = PendingPayment(
+        orderId = quote.orderId,
+        transactionId = "",
+        authCode = "",
+        reference = "",
+        last4 = "",
+        brand = "",
+        amount = quote.total,
+        status = status,
+        method = PaymentMethod.CARD.wireName,
+        paymentMethodId = paymentMethodId,
+        orderNumber = quote.formattedOrderNumber,
+        chargeText = quote.chargeText(),
     )
 
     private fun PendingPayment.toRequest() =

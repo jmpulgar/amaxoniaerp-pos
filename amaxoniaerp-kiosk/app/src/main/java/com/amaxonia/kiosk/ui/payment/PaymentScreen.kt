@@ -34,6 +34,7 @@ import androidx.compose.material.icons.rounded.CreditCard
 import androidx.compose.material.icons.rounded.CreditCardOff
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.KeyboardDoubleArrowDown
+import androidx.compose.material.icons.rounded.SupportAgent
 import androidx.compose.material.icons.rounded.TimerOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -50,6 +51,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.amaxonia.kiosk.R
+import com.amaxonia.kiosk.hardware.terminal.SimulatedAnswer
 import com.amaxonia.kiosk.ui.components.Depth
 import com.amaxonia.kiosk.ui.components.KioskButton
 import com.amaxonia.kiosk.ui.components.KioskButtonStyle
@@ -75,7 +77,9 @@ fun PaymentScreen(
     viewModel: PaymentViewModel,
     onPaid: (CompletedOrderInfo) -> Unit,
     onBack: () -> Unit,
+    onUnverified: () -> Unit,
     modifier: Modifier = Modifier,
+    onSimulatedAnswer: ((SimulatedAnswer) -> Unit)? = null,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val step = uiState.step
@@ -88,6 +92,8 @@ fun PaymentScreen(
         onCancel = { viewModel.cancelPayment(onBack) },
         onRetry = viewModel::retry,
         onConfirmManual = viewModel::confirmManualPayment,
+        onUnverified = onUnverified,
+        onSimulatedAnswer = onSimulatedAnswer,
         modifier = modifier,
     )
 }
@@ -100,6 +106,8 @@ fun PaymentContent(
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
     onConfirmManual: () -> Unit = {},
+    onUnverified: () -> Unit = {},
+    onSimulatedAnswer: ((SimulatedAnswer) -> Unit)? = null,
 ) {
     val step = uiState.step
     Surface(modifier = modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -109,7 +117,7 @@ fun PaymentContent(
                     stringResource(
                         if (step == PaymentStep.AwaitingManualConfirmation) R.string.payflow_manual_title else R.string.payflow_card_title,
                     ),
-                onBack = if (uiState.isPaymentInFlight) null else onCancel,
+                onBack = if (uiState.canLeave) onCancel else null,
             )
             AnimatedContent(
                 targetState = step.contentKey(),
@@ -132,6 +140,12 @@ fun PaymentContent(
                             onCancel = onCancel,
                         )
                     }
+                    StepKey.TERMINAL -> AwaitingTerminalView(uiState = uiState, onSimulatedAnswer = onSimulatedAnswer)
+                    StepKey.UNVERIFIED ->
+                        UnverifiedView(
+                            orderNumber = (uiState.step as? PaymentStep.Unverified)?.orderNumber.orEmpty(),
+                            onDone = onUnverified,
+                        )
                     StepKey.MANUAL ->
                         ManualConfirmView(uiState = uiState, onConfirm = onConfirmManual, onChangeMethod = onCancel)
                     StepKey.PROCESSING, StepKey.COMPLETED ->
@@ -152,12 +166,14 @@ fun PaymentContent(
     }
 }
 
-private enum class StepKey { QUOTING, AWAITING, MANUAL, PROCESSING, COMPLETED, ERROR }
+private enum class StepKey { QUOTING, AWAITING, TERMINAL, UNVERIFIED, MANUAL, PROCESSING, COMPLETED, ERROR }
 
 private fun PaymentStep.contentKey(): StepKey =
     when (this) {
         PaymentStep.Quoting -> StepKey.QUOTING
         is PaymentStep.AwaitingPayment -> StepKey.AWAITING
+        PaymentStep.AwaitingTerminal -> StepKey.TERMINAL
+        is PaymentStep.Unverified -> StepKey.UNVERIFIED
         PaymentStep.AwaitingManualConfirmation -> StepKey.MANUAL
         PaymentStep.Processing -> StepKey.PROCESSING
         is PaymentStep.Completed -> StepKey.COMPLETED
@@ -191,7 +207,7 @@ private fun AwaitingCardView(
                 modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                AmountHero(total = uiState.totalAmount, currency = uiState.currency)
+                AmountHero(total = uiState.totalAmount, currency = uiState.currency, charge = uiState.charge)
                 Spacer(Modifier.height(48.dp))
                 CancelWithCountdown(secondsRemaining, totalSeconds, arrowOffset, onCancel)
             }
@@ -209,7 +225,7 @@ private fun AwaitingCardView(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 48.dp, vertical = 24.dp),
     ) {
-        AmountHero(total = uiState.totalAmount, currency = uiState.currency)
+        AmountHero(total = uiState.totalAmount, currency = uiState.currency, charge = uiState.charge)
 
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(vertical = 40.dp)) {
             CardReaderPrompt(pulse = pulse)
@@ -235,7 +251,7 @@ private fun ManualConfirmView(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 48.dp, vertical = 24.dp),
     ) {
-        AmountHero(total = uiState.totalAmount, currency = uiState.currency)
+        AmountHero(total = uiState.totalAmount, currency = uiState.currency, charge = uiState.charge)
         Column(
             modifier = Modifier.fillMaxWidth().padding(vertical = 32.dp).centeredMaxWidth(ManualMaxWidth),
             verticalArrangement = Arrangement.spacedBy(24.dp),
@@ -314,9 +330,102 @@ private fun ManualConfirmView(
     }
 }
 
+/**
+ * The terminal is charging and can only be cancelled on the terminal. With the simulator selected in
+ * the caja ([onSimulatedAnswer]), the tester chooses the answer here.
+ */
+@Composable
+private fun AwaitingTerminalView(
+    uiState: PaymentUiState,
+    onSimulatedAnswer: ((SimulatedAnswer) -> Unit)?,
+) {
+    ScrollableFillColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 48.dp, vertical = 24.dp),
+    ) {
+        AmountHero(total = uiState.totalAmount, currency = uiState.currency, charge = uiState.charge)
+        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(vertical = 40.dp)) {
+            CardReaderPrompt(pulse = rememberPulse(), hint = stringResource(R.string.payflow_terminal_hint))
+        }
+        if (onSimulatedAnswer == null) {
+            Text(
+                text = stringResource(R.string.payflow_terminal_cancel_hint),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+        } else {
+            SimulatorActions(onSimulatedAnswer)
+        }
+    }
+}
+
+@Composable
+private fun SimulatorActions(onAnswer: (SimulatedAnswer) -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxWidth().centeredMaxWidth(ManualMaxWidth),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(20.dp),
+    ) {
+        Text(
+            text = stringResource(R.string.payflow_simulator_title),
+            style = MaterialTheme.typography.titleLarge,
+            color = MaterialTheme.colorScheme.error,
+            textAlign = TextAlign.Center,
+        )
+        KioskButton(
+            text = stringResource(R.string.payflow_simulator_approve),
+            onClick = { onAnswer(SimulatedAnswer.APPROVE) },
+            modifier = Modifier.fillMaxWidth(),
+        )
+        KioskButton(
+            text = stringResource(R.string.payflow_simulator_reject),
+            onClick = { onAnswer(SimulatedAnswer.REJECT) },
+            style = KioskButtonStyle.Secondary,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        KioskButton(
+            text = stringResource(R.string.payflow_simulator_lost),
+            onClick = { onAnswer(SimulatedAnswer.LOSE_CONNECTION) },
+            style = KioskButtonStyle.Secondary,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+/** The answer of the terminal was lost: one instruction, the order number for the staff, and no way to pay again. */
+@Composable
+private fun UnverifiedView(
+    orderNumber: String,
+    onDone: () -> Unit,
+) {
+    PaymentStatusView(
+        icon = Icons.Rounded.SupportAgent,
+        title = stringResource(R.string.payflow_unverified_title),
+        body = stringResource(R.string.payflow_unverified_body),
+        iconColor = MaterialTheme.colorScheme.secondary,
+    ) {
+        Text(
+            text = stringResource(R.string.payflow_unverified_order, orderNumber),
+            style = MaterialTheme.typography.displayMedium,
+            color = MaterialTheme.colorScheme.primary,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        KioskButton(
+            text = stringResource(R.string.payflow_unverified_done),
+            onClick = onDone,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
 /** Contactless "radar" (a breathing halo behind a brand-gradient disc) with the instructions. */
 @Composable
-private fun CardReaderPrompt(pulse: Float) {
+private fun CardReaderPrompt(
+    pulse: Float,
+    hint: String = stringResource(R.string.payflow_card_hint),
+) {
     val colors = MaterialTheme.colorScheme
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Box(contentAlignment = Alignment.Center) {
@@ -359,7 +468,7 @@ private fun CardReaderPrompt(pulse: Float) {
         )
         Spacer(Modifier.height(12.dp))
         Text(
-            text = stringResource(R.string.payflow_card_hint),
+            text = hint,
             style = MaterialTheme.typography.bodyLarge,
             color = colors.onSurfaceVariant,
             textAlign = TextAlign.Center,

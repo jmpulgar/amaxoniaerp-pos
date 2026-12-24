@@ -7,9 +7,12 @@ import com.amaxoniaerp.features.caja.domain.CajaSecuencia
 import com.amaxoniaerp.features.kiosk.application.dispatch.KioskDispatchConfig
 import com.amaxoniaerp.features.kiosk.application.dispatch.OrderDispatchPolicyFactory
 import com.amaxoniaerp.features.kiosk.data.KioskCardOptionRepository
+import com.amaxoniaerp.features.kiosk.data.KioskCardTerminalRepository
 import com.amaxoniaerp.features.kiosk.data.KioskOrderRepository
 import com.amaxoniaerp.features.kiosk.data.KioskSettingsRepository
+import com.amaxoniaerp.features.kiosk.domain.KioskCardTerminal
 import com.amaxoniaerp.features.kiosk.domain.KioskInvoiceInfo
+import com.amaxoniaerp.features.kiosk.domain.KioskOrderEstado
 import com.amaxoniaerp.features.kiosk.domain.KioskOrderRecord
 import com.amaxoniaerp.features.kiosk.domain.KioskPayResponse
 import com.amaxoniaerp.features.kiosk.domain.KioskPaymentMethod
@@ -43,6 +46,7 @@ class PlaceKioskOrderService(
     private val yappyPaymentVerifier: KioskYappyPaymentVerifier? = null,
     private val kioskSettingsRepository: KioskSettingsRepository = KioskSettingsRepository(),
     private val kioskCardOptionRepository: KioskCardOptionRepository = KioskCardOptionRepository(),
+    private val cardTerminalRepository: KioskCardTerminalRepository = KioskCardTerminalRepository(),
 ) {
     private val logger = LoggerFactory.getLogger(PlaceKioskOrderService::class.java)
 
@@ -64,13 +68,14 @@ class PlaceKioskOrderService(
         }
 
         val method = normalizePaymentMethod(request.method)
-        validatePayable(database, kioskContext, order, request, method)
-        val cardFormaPagoId = resolveCardFormaPagoId(database, method, request)
+        val cardTerminal = cardTerminalRepository.find(database, kioskContext.countryCode, kioskContext.idCaja)
+        validatePayable(database, kioskContext, order, request, method, chargedByTerminal = cardTerminal != null)
+        val cardFormaPagoId = resolveCardFormaPagoId(database, method, request, cardTerminal)
 
         val prereqs = loadSalePrerequisites(database, kioskContext, order)
         val payment =
             resolveSalePayment(method, request, prereqs, cardFormaPagoId)
-                ?: return completeYappyWithoutPaymentMethod(database, order, request, prereqs)
+                ?: return completeYappyWithoutPaymentMethod(database, order, request, prereqs, kioskContext.countryCode)
 
         // 1. Asegurar secuencia de caja abierta para hoy (auto-close si había una de un día anterior)
         val activeSecuencia = ensureOpenSessionForToday(database, kioskContext, prereqs.branchSerie)
@@ -95,6 +100,7 @@ class PlaceKioskOrderService(
             receiptPayment = payment.receipt,
             prereqs = prereqs,
             status = statusResponse,
+            countryCode = kioskContext.countryCode,
         )
     }
 
@@ -121,14 +127,17 @@ class PlaceKioskOrderService(
         order: KioskOrderRecord,
         request: KioskPaymentRequest,
         method: String,
+        chargedByTerminal: Boolean,
     ) {
-        check(order.estado == "COTIZADO") { "El pedido se encuentra en estado ${order.estado}" }
+        // POR_VERIFICAR: el personal revisó el punto y el cobro sí salió aprobado.
+        val verifiedLater = order.estado == KioskOrderEstado.POR_VERIFICAR && method == KioskPaymentMethod.CARD
+        check(order.estado == KioskOrderEstado.COTIZADO || verifiedLater) { "El pedido se encuentra en estado ${order.estado}" }
 
-        // Yappy: el cliente ya pagó el QR generado con la cotización vigente; una expiración
-        // posterior de la cotización no puede impedir confirmar un pago ya cobrado.
+        // Yappy y punto de pago: el cliente ya pagó con la cotización vigente; una expiración
+        // posterior no puede impedir registrar un pago ya cobrado.
         if (method == KioskPaymentMethod.CARD) {
             val now = BusinessClock.nowForCountry(kioskContext.countryCode)
-            check(!now.isAfter(order.quoteExpiraEn)) { "La cotización del pedido ha expirado" }
+            check(chargedByTerminal || verifiedLater || !now.isAfter(order.quoteExpiraEn)) { "La cotización del pedido ha expirado" }
             // pago_marca = 'YAPPY' identifica los pedidos Yappy: una tarjeta no puede usar esa marca.
             require(!request.brand.trim().equals(KioskPaymentMethod.YAPPY, ignoreCase = true)) {
                 "Marca de tarjeta inválida: ${request.brand}"
@@ -154,6 +163,7 @@ class PlaceKioskOrderService(
     }
 
     /**
+     * Con punto de pago: la forma que la caja tiene configurada para registrar sus cobros.
      * Tarjeta con `paymentMethodId`: debe ser una de las formas de pago con tarjeta que el kiosco
      * lista en `/config` (`cardOptions`); cualquier otra se rechaza (400). Sin id: la TDC por defecto.
      */
@@ -161,7 +171,9 @@ class PlaceKioskOrderService(
         database: Database,
         method: String,
         request: KioskPaymentRequest,
+        cardTerminal: KioskCardTerminal?,
     ): Int? {
+        if (method == KioskPaymentMethod.CARD && cardTerminal != null) return cardTerminal.idFormaPago
         val requested = request.paymentMethodId ?: return null
         if (method != KioskPaymentMethod.CARD) return null
         val option = kioskCardOptionRepository.find(database, requested)
@@ -193,6 +205,7 @@ class PlaceKioskOrderService(
         order: KioskOrderRecord,
         request: KioskPaymentRequest,
         prereqs: KioskSalePrerequisites,
+        countryCode: String,
     ): KioskPayResponse {
         val transactionId = request.transactionId.trim()
         val payment = KioskSalePayment.yappy(transactionId, idFormaPago = 0)
@@ -208,6 +221,7 @@ class PlaceKioskOrderService(
             receiptPayment = payment.receipt,
             prereqs = prereqs,
             status = "PAID_PENDING_INVOICE",
+            countryCode = countryCode,
         )
     }
 
@@ -452,14 +466,24 @@ class PlaceKioskOrderService(
                         codigoVerificacion = payment.codigoVerificacion,
                     ),
                 ),
-            moneda =
-                SaleCurrencyInput(
-                    multiMoneda = if (kioskContext.countryCode == "VE") "SI" else "NO",
-                    monedaBase = 1,
-                    abrMonedaBase = "USD",
-                    monedaSecundaria = if (kioskContext.countryCode == "VE") 2 else 1,
-                    abrMonedaSecundaria = if (kioskContext.countryCode == "VE") "VES" else "USD",
-                ),
+            moneda = saleCurrency(order, overallTotalDouble),
+        )
+    }
+
+    /**
+     * Tasa congelada al cotizar, la misma con que se cobró; las monedas las pone la venta desde
+     * `parametros_generales`. Sin monto congelado la venta resuelve la tasa vigente (tasa e id en 0).
+     */
+    private fun saleCurrency(
+        order: KioskOrderRecord,
+        total: Double,
+    ): SaleCurrencyInput {
+        val charge = order.charge ?: return SaleCurrencyInput(tasa = 0.0, totalRef = total)
+        return SaleCurrencyInput(
+            multiMoneda = "SI",
+            tasa = charge.rate.toDouble(),
+            idTasa = charge.idTasa,
+            totalRef = total,
         )
     }
 
@@ -469,6 +493,7 @@ class PlaceKioskOrderService(
         receiptPayment: KioskReceiptPayment,
         prereqs: KioskSalePrerequisites,
         status: String,
+        countryCode: String,
     ): KioskPayResponse {
         var totalSubtotal = BigDecimal.ZERO
         val receiptLines =
@@ -523,6 +548,8 @@ class PlaceKioskOrderService(
                 invoiceNumber = saleResult?.codFactura,
                 cufe = saleResult?.cufe,
                 qr = saleResult?.qr,
+                charge = order.charge?.toDto(),
+                country = countryCode,
             )
 
         return KioskPayResponse(
@@ -592,6 +619,8 @@ class PlaceKioskOrderService(
                 invoiceNumber = codFactura,
                 cufe = null,
                 qr = null,
+                charge = order.charge?.toDto(),
+                country = kioskContext.countryCode,
             )
 
         return KioskPayResponse(

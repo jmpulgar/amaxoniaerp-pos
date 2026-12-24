@@ -320,7 +320,7 @@ internal class AssetsHandlers(
         relativePath: String,
     ) {
         val base =
-            assetsBaseUrls[scope.countryCode]
+            assetsBaseUrls[assetsRepository.hostCountry(scope.countryCode, scope.companyDb)]
                 ?: assetsBaseUrls.entries.firstOrNull()?.value
         if (base == null) {
             call.respond(

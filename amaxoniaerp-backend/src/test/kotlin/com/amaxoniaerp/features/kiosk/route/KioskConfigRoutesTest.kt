@@ -214,8 +214,9 @@ class KioskConfigRoutesTest {
             val token = KioskTestSupport.companyToken(countryCode = "VE", adminDb = "momi_ve")
             val config = kioskClient(newService()).config(token)
 
-            assertEquals("USD", config.currency.base)
-            assertEquals("VES", config.currency.secondary)
+            // Precios en la moneda secundaria; se cobra en la base a la tasa vigente.
+            assertEquals("$", config.currency.base)
+            assertEquals("Bs.", config.currency.secondary)
             assertEquals("40.5", config.currency.rate)
             assertEquals("VE", config.country)
             assertEquals("IMPRESORA_COCINA", config.dispatch)
@@ -247,11 +248,11 @@ class KioskConfigRoutesTest {
                     dias_vencimiento INT NOT NULL DEFAULT 30,
                     cod_almacen INT NOT NULL DEFAULT 1,
                     rif VARCHAR(50) NULL,
-                    moneda VARCHAR(50) NOT NULL DEFAULT 'USD',
+                    moneda VARCHAR(50) NOT NULL DEFAULT 'Bs.',
                     moneda_base INT NOT NULL DEFAULT 1,
                     multi_moneda VARCHAR(2) NOT NULL DEFAULT 'SI',
                     moneda_secundaria INT NOT NULL DEFAULT 2,
-                    moneda_secundaria_abr VARCHAR(50) NOT NULL DEFAULT 'VES',
+                    moneda_secundaria_abr VARCHAR(50) NOT NULL DEFAULT '${'$'}',
                     igtf DECIMAL(10,6) NULL,
                     impresion_directa VARCHAR(2) NOT NULL DEFAULT 'No',
                     kiosco_destino_pedido VARCHAR(30) NOT NULL DEFAULT 'IMPRESORA_COCINA',

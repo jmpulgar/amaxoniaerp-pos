@@ -180,6 +180,22 @@ class KioskApiClient(
             response.body<KioskPaymentResponse>()
         }
 
+    /** The terminal never answered: the server keeps the order on hold until the staff checks the terminal. */
+    suspend fun markPaymentUnknown(orderId: String): Result<KioskPaymentReviewResponse> = reviewPayment(orderId, "unknown")
+
+    /** The staff checked the terminal and nothing was charged: the server voids the order. */
+    suspend fun discardPayment(orderId: String): Result<KioskPaymentReviewResponse> = reviewPayment(orderId, "discard")
+
+    private suspend fun reviewPayment(
+        orderId: String,
+        action: String,
+    ): Result<KioskPaymentReviewResponse> =
+        runCatching {
+            val response = httpClient.post("${baseUrl}api/v1/kiosk/orders/$orderId/payment/$action")
+            checkResponse(response)
+            response.body<KioskPaymentReviewResponse>()
+        }
+
     /** Creates a Yappy charge for the quoted order; the server fixes the amount to the quote total. */
     suspend fun createYappyCharge(orderId: String): Result<KioskYappyChargeResponse> =
         runCatching {

@@ -55,6 +55,7 @@ import com.amaxonia.kiosk.ui.components.KioskButton
 import com.amaxonia.kiosk.ui.components.KioskButtonStyle
 import com.amaxonia.kiosk.ui.components.KioskCard
 import com.amaxonia.kiosk.ui.components.ScrollableFillColumn
+import com.amaxonia.kiosk.ui.components.priceText
 import com.amaxonia.kiosk.ui.components.softShadow
 import com.amaxonia.kiosk.ui.theme.FlowSuccess
 import com.amaxonia.kiosk.ui.theme.SurfaceWhite
@@ -314,7 +315,7 @@ private fun YappyAmountBanner(uiState: YappyUiState) {
                 color = SurfaceWhite.copy(alpha = 0.8f),
             )
             Text(
-                text = uiState.totalAmount?.toDisplayString() ?: "—",
+                text = uiState.totalAmount?.priceText() ?: "—",
                 style = MaterialTheme.typography.displayMedium,
                 color = SurfaceWhite,
             )

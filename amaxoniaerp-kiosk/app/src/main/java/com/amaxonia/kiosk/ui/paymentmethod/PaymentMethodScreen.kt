@@ -236,7 +236,7 @@ private fun MethodChoices(
                     .centeredMaxWidth(LandscapeMaxWidth),
             verticalArrangement = Arrangement.spacedBy(TileGap),
         ) {
-            AmountHero(total = uiState.total, currency = uiState.currency)
+            AmountHero(total = uiState.total, currency = uiState.currency, charge = uiState.charge)
             Text(
                 text = stringResource(R.string.payflow_method_choose),
                 style = MaterialTheme.typography.headlineSmall,

@@ -50,7 +50,7 @@ class MoneyTest {
     fun `toSecondaryCurrency converts using given rate`() {
         val money = Money.fromString("10.00")
         val rate = BigDecimal("36.50")
-        assertEquals("Ref. Bs 365.00", money.toSecondaryCurrency(rate, "Bs"))
+        assertEquals("Bs 365.00", money.toSecondaryCurrency(rate, "Bs"))
     }
 
     @Test

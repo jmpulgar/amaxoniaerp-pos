@@ -10,6 +10,8 @@ sealed interface PaymentResult {
         val last4: String,
         val brand: String,
         val amount: Money,
+        /** Voucher text returned by the terminal, printed under the receipt; null = the terminal prints its own. */
+        val voucher: String? = null,
     ) : PaymentResult
 
     data class Declined(
@@ -22,11 +24,22 @@ sealed interface PaymentResult {
     ) : PaymentResult
 
     data object Cancelled : PaymentResult
+
+    /**
+     * The charge was sent but the answer never arrived: the customer may or may not have been charged.
+     * Never retry it; the staff has to look at the terminal.
+     */
+    data class Unknown(
+        val reason: String,
+    ) : PaymentResult
 }
 
 interface PaymentTerminal {
     /** False when no card terminal is installed/configured; CARD is then not offered to the customer. */
     val isAvailable: Boolean
+
+    /** False when a charge already sent can only be ended on the terminal itself. */
+    val canCancel: Boolean get() = true
 
     suspend fun processPayment(
         amount: Money,

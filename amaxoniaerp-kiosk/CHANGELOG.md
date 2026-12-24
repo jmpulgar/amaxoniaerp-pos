@@ -17,6 +17,33 @@ _Nada todavía._
 
 ---
 
+## [0.0.12] — 2026-12-23
+
+| Dato | Valor |
+|---|---|
+| `versionCode` | 12 |
+| Variante | `flowerpProdRelease` |
+| APK | `app/build/outputs/apk/flowerpProd/release/app-flow-kiosko-v0.0.12.apk` |
+| SHA-256 | `27CB66861FA24767487228438A5B7A7C48E5B27805394D229FFDD1303DE086D2` |
+
+### Requisitos
+- **Backend nuevo**: `/config` devuelve `cardTerminal` y `manualCardPayment`; la cotización devuelve `charge`; rutas `/orders/{id}/payment/unknown` y `/payment/discard`; inicio de sesión de las empresas de Venezuela que están en Flow.
+- **Migraciones**: `2026-12-23-ALTER-TABLE-CAJA-PUNTO-PAGO.sql`, `2026-12-23-KIOSCO-PEDIDO-COBRO.sql` y, sólo en Venezuela, `2026-12-23-KIOSCO-VENEZUELA-COLUMNAS.sql`.
+- **Admin PHP**: Caja › Punto de pago (IP, puerto y forma de pago de cada caja).
+- Las empresas de Venezuela inician sesión eligiendo **Venezuela** como país.
+
+### Añadido
+- **Punto de pago Sunmi (Venezuela):** el kiosco manda el monto en bolívares al punto de la caja y espera la respuesta del banco. Es una pieza aparte (`SunmiVePaymentTerminal`); Panamá sigue igual.
+- **Multimoneda:** los precios se muestran en la moneda de la empresa (€ o $) y se cobra en bolívares. El servidor calcula el monto y congela la tasa al cotizar; pantalla, punto, ticket y factura usan ese mismo monto.
+- **Pagos por verificar:** si se corta la conexión después de mandar el cobro, el pedido no se da por pagado ni se vuelve a cobrar. El cliente ve su número de pedido y el personal lo resuelve en su menú, tras mirar el punto.
+- **Simulador** de punto de pago, para probar sin cobrar (se elige en la caja).
+- Ticket de Venezuela: RIF, total pagado en Bs., tasa y la nota de que no es una factura fiscal.
+
+### Cambiado
+- La configuración se vuelve a leer cada 10 minutos mientras el kiosco espera clientes, para tomar la tasa del día y los cambios de la caja.
+
+---
+
 ## [0.0.11] — 2026-10-12
 
 | Dato | Valor |

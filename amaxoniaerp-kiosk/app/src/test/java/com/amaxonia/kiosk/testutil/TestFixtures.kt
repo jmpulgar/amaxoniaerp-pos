@@ -47,6 +47,7 @@ class FakePaymentTerminal(
     var result: PaymentResult = approvedCard(),
     var delayMs: Long = 0,
     override val isAvailable: Boolean = true,
+    override val canCancel: Boolean = true,
 ) : PaymentTerminal {
     var processCalls = 0
     var cancelCalls = 0
@@ -146,8 +147,10 @@ fun quoteJson(
     orderId: String = "ord-uuid-1234",
     total: String = "9.10",
     expiresAt: String = "2099-10-05T18:00:00Z",
+    charge: String = "null",
 ) = """
     {
+        "charge": $charge,
         "orderId": "$orderId",
         "formattedOrderNumber": "K1-042",
         "subtotal": "8.50",
@@ -163,6 +166,9 @@ fun quoteJson(
         ]
     }
     """.trimIndent()
+
+/** Venezuela: € prices charged in bolívares at the frozen rate. */
+const val CHARGE_BS = """{"amount": "9243.45", "currency": "Bs.", "rate": "1015.76414489"}"""
 
 val payResponseJson =
     """

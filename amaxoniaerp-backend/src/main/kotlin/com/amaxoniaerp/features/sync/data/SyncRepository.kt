@@ -1,5 +1,6 @@
 package com.amaxoniaerp.features.sync.data
 
+import com.amaxoniaerp.core.database.CompanyDirectory
 import com.amaxoniaerp.core.database.DatabaseManager
 import com.amaxoniaerp.core.database.dbQuery
 import com.amaxoniaerp.features.auth.data.UsersTable
@@ -268,7 +269,8 @@ class SyncRepository(
     suspend fun authDirectory(
         countryCode: String,
         activeAdminDb: String? = null,
-        configDatabase: Database = DatabaseManager.getConfigDatabase(countryCode),
+        directory: CompanyDirectory = companyDirectory(countryCode, activeAdminDb),
+        configDatabase: Database = directory.configDatabase,
         companyRepository: CompanyRepository = CompanyRepository(configDatabase),
     ): AuthDirectoryResponse {
         val (users, companies) =
@@ -309,6 +311,7 @@ class SyncRepository(
                     CompaniesTable
                         .selectAll()
                         .where { CompaniesTable.admisActivo eq true }
+                        .filter { directory.includes(it[CompaniesTable.bd]) }
                         .map { row ->
                             val code = row[CompaniesTable.codigo]
                             OfflineCompanySyncDto(
@@ -322,7 +325,11 @@ class SyncRepository(
                             )
                         }
 
-                loadedUsers to loadedCompanies
+                val offered = loadedCompanies.map { it.id }.toSet()
+                val usersOfCountry =
+                    if (directory.isShared) loadedUsers.filter { it.companyCodes.any(offered::contains) } else loadedUsers
+
+                usersOfCountry to loadedCompanies
             }
 
         val companiesWithRif =
@@ -349,6 +356,12 @@ class SyncRepository(
             companies = companiesWithRif,
         )
     }
+
+    private fun companyDirectory(
+        countryCode: String,
+        adminDb: String?,
+    ): CompanyDirectory =
+        if (adminDb == null) DatabaseManager.directories(countryCode).first() else DatabaseManager.directoryOf(countryCode, adminDb)
 
     companion object {
         const val SCHEMA_VERSION = 1

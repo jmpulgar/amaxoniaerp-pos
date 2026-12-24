@@ -120,6 +120,25 @@ data class KioskConfigResponse(
     val paymentMethods: List<String> = listOf("CARD"),
     /** Card payment methods of the company (`caja_forma_pago`: VISA, MASTERCARD, débito...). */
     val cardOptions: List<KioskCardOption> = emptyList(),
+    /** Terminal configured for this caja in Flow; null = none (Panamá today). */
+    val cardTerminal: KioskCardTerminalConfig? = null,
+    /** False where a card may only be charged by a terminal: never offer the manual ("sin pasarela") payment. */
+    val manualCardPayment: Boolean? = null,
+)
+
+@Serializable
+data class KioskCardTerminalConfig(
+    val driver: String,
+    val host: String? = null,
+    val port: Int? = null,
+)
+
+/** What is actually charged and invoiced when it is not the currency of the prices (Venezuela: Bs.). */
+@Serializable
+data class KioskChargeDto(
+    val amount: String,
+    val currency: String,
+    val rate: String,
 )
 
 /** A card payment method the kiosk lists; [id] is `caja_forma_pago.id_forma_pago`, [image] a data URI. */
@@ -228,7 +247,12 @@ data class KioskQuoteResponse(
     val tableTent: String? = null,
     val customerId: String,
     val lines: List<KioskQuoteLineResponse>,
-)
+    val charge: KioskChargeDto? = null,
+) {
+    /** The only amount a card terminal may charge: fixed by the server together with the exchange rate. */
+    val amountToCharge: String
+        get() = charge?.amount ?: total
+}
 
 @Serializable
 data class KioskPaymentRequest(
@@ -285,6 +309,15 @@ data class KioskReceipt(
     val invoiceNumber: String? = null,
     val cufe: String? = null,
     val qr: String? = null,
+    val charge: KioskChargeDto? = null,
+    val country: String? = null,
+)
+
+/** Result of reviewing a charge whose answer was lost; [status] is `kiosco_pedido.estado`. */
+@Serializable
+data class KioskPaymentReviewResponse(
+    val orderNumber: String,
+    val status: String,
 )
 
 @Serializable

@@ -5,7 +5,9 @@ import com.amaxoniaerp.features.kiosk.application.KioskNotEnabledException
 import com.amaxoniaerp.features.kiosk.application.KioskRateLimitException
 import com.amaxoniaerp.features.kiosk.application.KioskService
 import com.amaxoniaerp.features.kiosk.domain.KioskPaymentRequest
+import com.amaxoniaerp.features.kiosk.domain.KioskPaymentReviewResponse
 import com.amaxoniaerp.features.kiosk.domain.KioskQuoteRequest
+import com.amaxoniaerp.features.kiosk.domain.KioskRequestContext
 import com.amaxoniaerp.features.kiosk.domain.KioskUnlockRequest
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
@@ -35,6 +37,7 @@ fun Route.kioskRoutes(kioskService: KioskService) {
             kioskCatalogRoute(kioskService)
             kioskQuoteRoute(kioskService)
             kioskPaymentRoute(kioskService)
+            kioskPaymentReviewRoutes(kioskService)
             kioskYappyRoutes(kioskService)
             kioskUnlockRoute(kioskService)
         }
@@ -54,10 +57,7 @@ private fun Route.kioskConfigRoute(kioskService: KioskService) {
             .onSuccess { (config, etag) ->
                 call.respondWithEtag(ifNoneMatch, etag, config)
             }.onFailure { error ->
-                call.respond(
-                    HttpStatusCode.InternalServerError,
-                    mapOf("error" to (error.message ?: "Error al obtener configuración")),
-                )
+                call.respondOrderError(error)
             }
     }
 }
@@ -133,6 +133,30 @@ private fun Route.kioskPaymentRoute(kioskService: KioskService) {
                 call.respondOrderError(error)
             }
     }
+}
+
+/**
+ * Cobros con punto de pago cuya respuesta se perdió: el kiosco los marca por verificar y el personal,
+ * tras mirar el punto, los registra con `/pay` o los descarta aquí.
+ */
+private fun Route.kioskPaymentReviewRoutes(kioskService: KioskService) {
+    post("/orders/{id}/payment/unknown") { call.reviewPayment(kioskService, kioskService::markPaymentUnknown) }
+    post("/orders/{id}/payment/discard") { call.reviewPayment(kioskService, kioskService::discardPayment) }
+}
+
+private suspend fun ApplicationCall.reviewPayment(
+    kioskService: KioskService,
+    action: suspend (KioskRequestContext, String) -> Result<KioskPaymentReviewResponse>,
+) = run {
+    val kioskContext = resolveKioskRequestContext(kioskService) ?: return@run
+    val orderId = parameters["id"]?.trim()
+    if (orderId.isNullOrBlank()) {
+        respond(HttpStatusCode.BadRequest, mapOf("error" to "id de pedido requerido"))
+        return@run
+    }
+    action(kioskContext, orderId)
+        .onSuccess { respond(HttpStatusCode.OK, it) }
+        .onFailure { respondOrderError(it) }
 }
 
 /**

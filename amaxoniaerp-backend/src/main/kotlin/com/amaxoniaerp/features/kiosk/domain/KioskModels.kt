@@ -17,10 +17,30 @@ data class KioskMediaItem(
     val durationSec: Int,
 )
 
+/**
+ * Monedas que muestra el kiosco: los precios vienen en [base]; con multimoneda, [secondary] es la
+ * moneda en que se cobra y [rate] cuántas unidades de ella vale una de [base].
+ */
 @Serializable
 data class KioskCurrencyConfig(
     val base: String,
     val secondary: String?,
+    val rate: String,
+)
+
+/** Punto de pago de la caja que el kiosco debe usar para cobrar con tarjeta. */
+@Serializable
+data class KioskCardTerminalDto(
+    val driver: String,
+    val host: String? = null,
+    val port: Int? = null,
+)
+
+/** Monto que se cobra y se factura cuando no es la moneda de los precios. */
+@Serializable
+data class KioskChargeDto(
+    val amount: String,
+    val currency: String,
     val rate: String,
 )
 
@@ -35,10 +55,17 @@ data class KioskConfigResponse(
     val defaultCustomerId: String,
     val currency: KioskCurrencyConfig,
     val country: String,
-    /** Métodos de pago habilitados para este kiosco: siempre "CARD"; "YAPPY" si está configurado. */
+    /**
+     * Métodos de pago habilitados para este kiosco: "CARD" (donde se exige punto de pago, sólo si la
+     * caja tiene uno) y "YAPPY" si está configurado.
+     */
     val paymentMethods: List<String>,
     /** Formas de pago con tarjeta de `caja_forma_pago` que el kiosco lista (VISA, MASTERCARD, débito...). */
     val cardOptions: List<KioskCardOptionDto> = emptyList(),
+    /** Punto de pago configurado en la caja (Flow › Caja › Punto de pago); null si no tiene. */
+    val cardTerminal: KioskCardTerminalDto? = null,
+    /** false = la tarjeta sólo se cobra con [cardTerminal]; nunca se registra "a mano". */
+    val manualCardPayment: Boolean? = null,
 )
 
 /** Una forma de pago con tarjeta: `id` = `caja_forma_pago.id_forma_pago`; `image` = data URI del ERP. */
@@ -147,6 +174,8 @@ data class KioskQuoteResponse(
     val tableTent: String? = null,
     val customerId: String,
     val lines: List<KioskQuoteLineResponse>,
+    /** Monto congelado a cobrar si no es la moneda de los precios; null = se cobra [total]. */
+    val charge: KioskChargeDto? = null,
 )
 
 /**
@@ -166,6 +195,20 @@ data class KioskPaymentRequest(
     /** Tarjeta: forma de pago elegida (`cardOptions[].id`); null = la forma TDC por defecto. */
     val paymentMethodId: Int? = null,
 )
+
+/** Resultado de revisar un cobro cuya respuesta se perdió; [status] es `kiosco_pedido.estado`. */
+@Serializable
+data class KioskPaymentReviewResponse(
+    val orderNumber: String,
+    val status: String,
+)
+
+/** Valores de `kiosco_pedido.estado` que decide el cobro con punto de pago. */
+object KioskOrderEstado {
+    const val COTIZADO = "COTIZADO"
+    const val POR_VERIFICAR = "POR_VERIFICAR"
+    const val ANULADO = "ANULADO"
+}
 
 object KioskPaymentMethod {
     const val CARD = "CARD"
@@ -228,6 +271,10 @@ data class KioskReceipt(
     val invoiceNumber: String? = null,
     val cufe: String? = null,
     val qr: String? = null,
+    /** Lo que se cobró, si no es la moneda de los precios. */
+    val charge: KioskChargeDto? = null,
+    /** País de la empresa: cambia los textos del ticket (RUC o RIF, factura fiscal o control interno). */
+    val country: String? = null,
 )
 
 @Serializable
@@ -238,6 +285,16 @@ data class KioskPayResponse(
     val receipt: KioskReceipt,
     val status: String,
 )
+
+/** Punto de pago de la caja; [idFormaPago] es `caja_forma_pago.id_forma_pago` con que se registra lo cobrado. */
+data class KioskCardTerminal(
+    val driver: String,
+    val host: String?,
+    val port: Int?,
+    val idFormaPago: Int,
+) {
+    fun toDto(): KioskCardTerminalDto = KioskCardTerminalDto(driver = driver, host = host, port = port)
+}
 
 /** Caja del ERP elegida en el kiosco, con sucursal, almacén y vendedor ya resueltos. */
 data class KioskCaja(
@@ -316,6 +373,8 @@ data class KioskOrderRecord(
     val creadoEn: LocalDateTime,
     val actualizadoEn: LocalDateTime,
     val items: List<KioskOrderItemRecord>,
+    /** Monto congelado a cobrar si no es la moneda de los precios. */
+    val charge: KioskCharge? = null,
 ) {
     /**
      * Método de pago derivado de las columnas existentes (sin columna propia): un pedido es

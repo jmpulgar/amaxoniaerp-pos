@@ -1,9 +1,12 @@
 package com.amaxonia.kiosk.screenshots
 
 import android.app.Application
+import androidx.compose.runtime.CompositionLocalProvider
 import com.amaxonia.kiosk.core.money.Money
+import com.amaxonia.kiosk.core.network.KioskChargeDto
 import com.amaxonia.kiosk.domain.cart.OrderGraph
 import com.amaxonia.kiosk.domain.payment.PaymentMethod
+import com.amaxonia.kiosk.ui.components.LocalPriceSymbol
 import com.amaxonia.kiosk.ui.customer.CustomerIdScreen
 import com.amaxonia.kiosk.ui.customer.CustomerIdViewModel
 import com.amaxonia.kiosk.ui.payment.OrderNumberScreen
@@ -132,6 +135,35 @@ class CheckoutScreenshotTest {
                 onRetry = {},
             )
         }
+
+    private fun venezuela(
+        name: String,
+        step: PaymentStep,
+        simulator: Boolean = false,
+    ) = shots.snap(name) {
+        CompositionLocalProvider(LocalPriceSymbol provides "€") {
+            PaymentContent(
+                uiState =
+                    PaymentUiState(
+                        step = step,
+                        totalAmount = Money.fromString("11.60"),
+                        charge = KioskChargeDto(amount = "11782.86", currency = "Bs.", rate = "1015.76414489"),
+                    ),
+                onCancel = {},
+                onRetry = {},
+                onSimulatedAnswer = if (simulator) ({}) else null,
+            )
+        }
+    }
+
+    @Test
+    fun venezuelaTerminal() = venezuela("09_ve_terminal", PaymentStep.AwaitingTerminal)
+
+    @Test
+    fun venezuelaSimulator() = venezuela("09_ve_simulator", PaymentStep.AwaitingTerminal, simulator = true)
+
+    @Test
+    fun venezuelaUnverified() = venezuela("09_ve_unverified", PaymentStep.Unverified("K1-042"))
 
     @Test
     fun yappy() = yappy(Variant.NORMAL)

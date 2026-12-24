@@ -103,4 +103,24 @@ class KioskDatabaseMigrationTest {
             assertEquals(49, db.pendingPaymentDao().getByOrderId("ord-v3")?.paymentMethodId)
             db.close()
         }
+
+    @Test
+    fun `migration up to 4 keeps old payments and stores what the staff needs to check a charge`() =
+        runBlocking {
+            createVersion1Database()
+
+            val db =
+                KioskDatabase
+                    .withMigrations(Room.databaseBuilder(context, KioskDatabase::class.java, dbName))
+                    .allowMainThreadQueries()
+                    .build()
+            val migrated = db.pendingPaymentDao().getByOrderId("ord-v1")
+            db.pendingPaymentDao().insert(migrated!!.copy(orderId = "ord-v4", orderNumber = "K1-007", chargeText = "Bs. 9,243.45"))
+
+            assertNull(migrated.orderNumber)
+            val stored = db.pendingPaymentDao().getByOrderId("ord-v4")
+            assertEquals("K1-007", stored?.orderNumber)
+            assertEquals("Bs. 9,243.45", stored?.chargeText)
+            db.close()
+        }
 }

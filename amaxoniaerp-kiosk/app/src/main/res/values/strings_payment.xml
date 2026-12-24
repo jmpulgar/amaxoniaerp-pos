@@ -68,4 +68,15 @@
     <string name="payflow_manual_notice_body">El pago se registrará manualmente con esta forma de pago y se emitirá la factura. No se realizará ningún cobro en este equipo.</string>
     <string name="payflow_manual_confirm">Confirmar pago</string>
     <string name="payflow_manual_registration_failed_body">No se pudo registrar el pago ni emitir la factura electrónica. No se realizó ningún cobro: intenta de nuevo.</string>
+    <string name="payflow_price_reference">Ref. %1$s</string>
+    <string name="payflow_terminal_hint">Sigue los pasos en el punto de pago</string>
+    <string name="payflow_terminal_cancel_hint">Para cancelar, hazlo en el punto de pago</string>
+    <string name="payflow_unverified_title">Estamos verificando tu pago</string>
+    <string name="payflow_unverified_body">No pases la tarjeta de nuevo. Avisa al personal y muestra este número:</string>
+    <string name="payflow_unverified_order">Pedido %1$s</string>
+    <string name="payflow_unverified_done">Entendido</string>
+    <string name="payflow_simulator_title">Simulador: no se cobra nada</string>
+    <string name="payflow_simulator_approve">Aprobar pago</string>
+    <string name="payflow_simulator_reject">Rechazar pago</string>
+    <string name="payflow_simulator_lost">Perder la conexión</string>
 </resources>

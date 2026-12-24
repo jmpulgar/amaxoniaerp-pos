@@ -66,8 +66,14 @@ enum class SunmiPrinterState(
 interface KioskPrinter {
     val isConnected: Boolean
 
-    /** Prints the customer receipt; fails if the printer is not reachable within the connect timeout. */
-    suspend fun printReceipt(paymentResponse: KioskPaymentResponse): Result<Unit>
+    /**
+     * Prints the customer receipt, plus the voucher the card terminal returned, if any; fails if the
+     * printer is not reachable within the connect timeout.
+     */
+    suspend fun printReceipt(
+        paymentResponse: KioskPaymentResponse,
+        cardVoucher: String? = null,
+    ): Result<Unit>
 
     suspend fun printKitchenTicket(paymentResponse: KioskPaymentResponse): Result<Unit>
 
@@ -121,7 +127,10 @@ class SunmiPrinterManager(
     override val isConnected: Boolean
         get() = connection.isConnected
 
-    override suspend fun printReceipt(paymentResponse: KioskPaymentResponse): Result<Unit> =
+    override suspend fun printReceipt(
+        paymentResponse: KioskPaymentResponse,
+        cardVoucher: String?,
+    ): Result<Unit> =
         withPrintJob("receipt") { service ->
             service.printerInit(null)
             service.printText(ReceiptFormatter.formatCustomerReceipt(paymentResponse), null)
@@ -132,6 +141,7 @@ class SunmiPrinterManager(
                 service.printQRCode(qrData, QR_MODULE_SIZE, QR_ERROR_LEVEL, null)
                 service.lineWrap(1, null)
             }
+            if (!cardVoucher.isNullOrBlank()) service.printText("\n$cardVoucher\n", null)
 
             service.lineWrap(LINES_BEFORE_CUT, null)
             service.cutPaper(null)

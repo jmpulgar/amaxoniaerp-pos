@@ -11,6 +11,7 @@ import com.amaxoniaerp.features.items.data.ItemsTableFactory
 import com.amaxoniaerp.features.kiosk.domain.KioskComboGroup
 import com.amaxoniaerp.features.kiosk.domain.KioskComboRules
 import com.amaxoniaerp.features.kiosk.domain.KioskItemTaxInfo
+import com.amaxoniaerp.features.kiosk.domain.KioskOrderEstado
 import com.amaxoniaerp.features.kiosk.domain.KioskOrderItemRecord
 import com.amaxoniaerp.features.kiosk.domain.KioskOrderModifierRecord
 import com.amaxoniaerp.features.kiosk.domain.KioskOrderRecord
@@ -42,19 +43,23 @@ import java.time.ZoneId
 
 class KioskOrderRepository(
     private val comboRepository: KioskComboRepository = KioskComboRepository(),
+    private val chargeStore: KioskChargeStore = KioskChargeStore(),
 ) {
     suspend fun findQuoteById(
         database: Database,
         countryCode: String,
         orderId: String,
-    ): KioskQuoteResponse? =
-        dbQuery(database) {
-            loadQuoteById(orderId, countryCode)
+    ): KioskQuoteResponse? {
+        val hasCharge = chargeStore.isAvailable(database)
+        return dbQuery(database) {
+            loadQuoteById(orderId, countryCode, hasCharge)
         }
+    }
 
     private fun loadQuoteById(
         orderId: String,
         countryCode: String,
+        hasCharge: Boolean,
     ): KioskQuoteResponse? {
         val orderRow =
             KioskOrderTable
@@ -63,6 +68,7 @@ class KioskOrderRepository(
                 .singleOrNull() ?: return null
 
         val itemsTable = ItemsTableFactory.getTableForCountry(countryCode)
+        val defaultTax = loadDefaultTax(countryCode)
 
         val itemRows =
             KioskOrderItemTable
@@ -107,10 +113,10 @@ class KioskOrderRepository(
 
                 val taxRate =
                     when {
-                        itemDetail == null -> BigDecimal("7.00")
+                        itemDetail == null -> defaultTax
                         itemDetail[itemsTable.montoExento] -> BigDecimal.ZERO
                         itemDetail[itemsTable.iva] > BigDecimal.ZERO -> itemDetail[itemsTable.iva]
-                        else -> BigDecimal("7.00")
+                        else -> defaultTax
                     }
                 val lineTax = (lineSubtotal * taxRate).divide(BigDecimal("100"), 2, RoundingMode.HALF_UP)
                 val lineTotal = lineSubtotal + lineTax
@@ -158,7 +164,17 @@ class KioskOrderRepository(
             tableTent = orderRow[KioskOrderTable.portamesa],
             customerId = orderRow[KioskOrderTable.idCliente].trim(),
             lines = linesResponse,
+            charge = if (hasCharge) chargeStore.find(orderId)?.toDto() else null,
         )
+    }
+
+    private fun loadDefaultTax(countryCode: String): BigDecimal {
+        val params = ParametrosGeneralesTableFactory.forCountry(countryCode)
+        return params
+            .select(params.porcentajeImpuestoPrincipal)
+            .limit(1)
+            .singleOrNull()
+            ?.get(params.porcentajeImpuestoPrincipal) ?: BigDecimal("7.00")
     }
 
     suspend fun createQuote(
@@ -168,8 +184,9 @@ class KioskOrderRepository(
         request: KioskQuoteRequest,
     ): KioskQuoteResponse {
         val comboSchema = comboRepository.schema(database)
+        val hasCharge = chargeStore.isAvailable(database)
         return dbQuery(database) {
-            val existing = loadQuoteById(idempotencyKey, kioskContext.countryCode)
+            val existing = loadQuoteById(idempotencyKey, kioskContext.countryCode, hasCharge)
             if (existing != null) {
                 return@dbQuery existing
             }
@@ -192,6 +209,8 @@ class KioskOrderRepository(
             val overallSubtotal = calculatedLines.sumOf { it.subtotal }.setScale(2, RoundingMode.HALF_UP)
             val overallTax = calculatedLines.sumOf { it.tax }.setScale(2, RoundingMode.HALF_UP)
             val overallTotal = overallSubtotal + overallTax
+            val charge = KioskCurrencyReader.read(kioskContext.countryCode).chargeFor(overallTotal)
+            check(charge == null || hasCharge) { "Falta actualizar la base de datos del kiosco para cobrar en ${charge?.currency}" }
 
             // 6. Asignar número de pedido diario con prefijo de kiosco
             val today = LocalDate.now()
@@ -207,7 +226,7 @@ class KioskOrderRepository(
                 it[numeroPedidoDiario] = nextSeq
                 it[codigoPedido] = formattedOrderNumber
                 it[fecha] = today
-                it[estado] = "COTIZADO"
+                it[estado] = KioskOrderEstado.COTIZADO
                 it[modalidad] = diningMode
                 it[portamesa] = tableTent
                 it[this.idCliente] = customerId
@@ -216,6 +235,7 @@ class KioskOrderRepository(
                 it[creadoEn] = now
                 it[actualizadoEn] = now
             }
+            charge?.let { chargeStore.save(idempotencyKey, it) }
 
             // 8. Insertar líneas e modificadores
             insertQuoteLines(idempotencyKey, calculatedLines)
@@ -232,6 +252,7 @@ class KioskOrderRepository(
                 tableTent = tableTent,
                 customerId = customerId,
                 lines = calculatedLines.map { it.toResponse() },
+                charge = charge?.toDto(),
             )
         }
     }
@@ -399,8 +420,9 @@ class KioskOrderRepository(
     suspend fun findOrderRecordById(
         database: Database,
         orderId: String,
-    ): KioskOrderRecord? =
-        dbQuery(database) {
+    ): KioskOrderRecord? {
+        val hasCharge = chargeStore.isAvailable(database)
+        return dbQuery(database) {
             val orderRow =
                 KioskOrderTable
                     .selectAll()
@@ -470,8 +492,31 @@ class KioskOrderRepository(
                 creadoEn = orderRow[KioskOrderTable.creadoEn],
                 actualizadoEn = orderRow[KioskOrderTable.actualizadoEn],
                 items = items,
+                charge = if (hasCharge) chargeStore.find(orderId) else null,
             )
         }
+    }
+
+    /**
+     * Cambia el estado sólo si el pedido está en uno de [from] (en una sola sentencia, por si dos
+     * peticiones llegan a la vez). Requiere la migración que agrega POR_VERIFICAR.
+     */
+    suspend fun changeEstado(
+        database: Database,
+        orderId: String,
+        from: Set<String>,
+        to: String,
+        motivo: String,
+    ): Boolean {
+        check(chargeStore.isAvailable(database)) { "Falta actualizar la base de datos del kiosco (pagos por verificar)" }
+        return dbQuery(database) {
+            KioskOrderTable.update({ (KioskOrderTable.id eq orderId) and (KioskOrderTable.estado inList from) }) {
+                it[estado] = to
+                it[motivoRechazo] = motivo
+                it[actualizadoEn] = LocalDateTime.now()
+            } > 0
+        }
+    }
 
     /**
      * Registra la transacción Yappy vigente del pedido sin columnas nuevas:
@@ -484,7 +529,7 @@ class KioskOrderRepository(
         transactionId: String,
     ): Boolean =
         dbQuery(database) {
-            KioskOrderTable.update({ (KioskOrderTable.id eq orderId) and (KioskOrderTable.estado eq ESTADO_COTIZADO) }) {
+            KioskOrderTable.update({ (KioskOrderTable.id eq orderId) and (KioskOrderTable.estado eq KioskOrderEstado.COTIZADO) }) {
                 it[KioskOrderTable.pagoMarca] = KioskPaymentMethod.YAPPY
                 it[KioskOrderTable.pagoReferencia] = transactionId
                 it[KioskOrderTable.actualizadoEn] = LocalDateTime.now()
@@ -503,7 +548,7 @@ class KioskOrderRepository(
         dbQuery(database) {
             KioskOrderTable.update({
                 (KioskOrderTable.id eq orderId) and
-                    (KioskOrderTable.estado eq ESTADO_COTIZADO) and
+                    (KioskOrderTable.estado eq KioskOrderEstado.COTIZADO) and
                     (KioskOrderTable.pagoMarca eq KioskPaymentMethod.YAPPY) and
                     (KioskOrderTable.pagoReferencia eq transactionId)
             }) {
@@ -661,7 +706,6 @@ class KioskOrderRepository(
         }
 }
 
-private const val ESTADO_COTIZADO = "COTIZADO"
 private const val STORAGE_SCALE = 4
 private const val MODIFIER_NAME_MAX_LENGTH = 80
 private const val CONSUMIDOR_FINAL_CODE = "CF"

@@ -86,6 +86,7 @@ import com.amaxonia.kiosk.ui.components.KioskCard
 import com.amaxonia.kiosk.ui.components.KioskImage
 import com.amaxonia.kiosk.ui.components.QuantityStepper
 import com.amaxonia.kiosk.ui.components.foodGlyphFor
+import com.amaxonia.kiosk.ui.components.priceText
 import com.amaxonia.kiosk.ui.components.secondaryText
 import com.amaxonia.kiosk.ui.components.sentenceCase
 import com.amaxonia.kiosk.ui.theme.KioskColors
@@ -198,7 +199,7 @@ fun CustomizerScreen(
                 isFirstStep = step == 0,
                 isReview = uiState.isOnReviewStep,
                 added = added,
-                totalText = uiState.totalPrice.toDisplayString(),
+                totalText = uiState.totalPrice.priceText(),
                 onBack = { viewModel.previousStep() },
                 onCancel = onDismiss,
                 onNext = { viewModel.nextStep() },
@@ -254,7 +255,7 @@ private fun ProductHeader(
                     Spacer(Modifier.height(10.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            text = unitPrice.toDisplayString(),
+                            text = unitPrice.priceText(),
                             style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Black),
                             color = colors.primary,
                         )
@@ -610,7 +611,7 @@ private fun OptionPrice(option: KioskModifierOptionDto) {
     val text =
         when {
             option.soldOut -> stringResource(R.string.menu_sold_out)
-            extra.amount > BigDecimal.ZERO -> stringResource(R.string.customizer_extra_price, extra.toDisplayString())
+            extra.amount > BigDecimal.ZERO -> stringResource(R.string.customizer_extra_price, extra.priceText())
             else -> null
         }
     if (text != null) {
@@ -723,7 +724,7 @@ private fun ReviewStep(
                 modifier = Modifier.weight(1f),
             )
             Column(horizontalAlignment = Alignment.End) {
-                Text(text = uiState.totalPrice.toDisplayString(), style = MaterialTheme.typography.headlineLarge)
+                Text(text = uiState.totalPrice.priceText(), style = MaterialTheme.typography.headlineLarge)
                 if (secondaryTotal.isNotBlank()) {
                     Text(text = secondaryTotal, style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
                 }
@@ -761,7 +762,7 @@ private fun ChoiceSummaryRow(
             )
             if (extras.amount > BigDecimal.ZERO) {
                 Text(
-                    text = stringResource(R.string.customizer_extra_price, extras.toDisplayString()),
+                    text = stringResource(R.string.customizer_extra_price, extras.priceText()),
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.primary,
                 )

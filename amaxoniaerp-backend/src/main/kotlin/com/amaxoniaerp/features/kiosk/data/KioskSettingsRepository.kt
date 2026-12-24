@@ -19,6 +19,8 @@ data class KioskSettings(
     val mediaFiles: List<String> = emptyList(),
     val claveKiosko: String? = null,
     val defaultCodClienteFactura: String? = null,
+    /** `paises.id` de la empresa; null si la empresa no lo tiene guardado. */
+    val paisId: Int? = null,
 ) {
     companion object {
         const val DEFAULT_DISPATCH = "RETIRO_MOSTRADOR"
@@ -42,12 +44,13 @@ class KioskSettingsRepository(
         val present = schemaInspector.columns(database, KioskParametrosTable.tableName)
         val columns = READABLE_COLUMNS.filter { it.name in present }
         if (columns.isEmpty()) return KioskSettings()
+        val paisId = KioskParametrosTable.paisId.takeIf { it.name in present }
 
         val row =
             try {
                 dbQuery(database) {
                     KioskParametrosTable
-                        .select(columns)
+                        .select(columns + listOfNotNull(paisId))
                         .orderBy(KioskParametrosTable.codEmpresa)
                         .limit(1)
                         .singleOrNull()
@@ -58,7 +61,7 @@ class KioskSettingsRepository(
                 null
             } ?: return KioskSettings()
 
-        return row.toSettings(columns.toSet())
+        return row.toSettings(columns.toSet()).copy(paisId = paisId?.let { row[it] })
     }
 
     private fun ResultRow.toSettings(columns: Set<Column<String?>>): KioskSettings {

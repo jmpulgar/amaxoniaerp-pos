@@ -29,6 +29,7 @@ import java.math.RoundingMode
  */
 class KioskCatalogRepository(
     private val comboRepository: KioskComboRepository = KioskComboRepository(),
+    private val schemaInspector: KioskSchemaInspector = KioskSchemaInspector(),
 ) {
     suspend fun getCatalog(
         database: Database,
@@ -36,6 +37,8 @@ class KioskCatalogRepository(
         companyDb: String,
     ): KioskCatalogResponse {
         val comboSchema = comboRepository.schema(database)
+        val hasVisiblePos =
+            KioskItemVisibilityTable.visiblePos.name in schemaInspector.columns(database, KioskItemVisibilityTable.tableName)
         return dbQuery(database) {
             val normalizedCountry = countryCode.uppercase()
 
@@ -91,7 +94,15 @@ class KioskCatalogRepository(
                 }
                 "VE" -> {
                     val veTable = itemsTable as ItemsTableVE
-                    query.andWhere { veTable.visiblePos neq "F" }
+                    if (hasVisiblePos) {
+                        val hidden =
+                            KioskItemVisibilityTable
+                                .select(KioskItemVisibilityTable.idItem)
+                                .where { KioskItemVisibilityTable.visiblePos eq "F" }
+                        query.andWhere { veTable.idItem notInSubQuery hidden }
+                    } else {
+                        query.andWhere { veTable.visiblePos neq "F" }
+                    }
                 }
             }
 

@@ -15,15 +15,19 @@ import com.amaxonia.kiosk.data.db.PendingPaymentDao
 import com.amaxonia.kiosk.domain.cart.OrderGraph
 import com.amaxonia.kiosk.domain.checkout.CheckoutOrderUseCase
 import com.amaxonia.kiosk.domain.checkout.CheckoutSession
+import com.amaxonia.kiosk.domain.checkout.PaymentReviewUseCase
 import com.amaxonia.kiosk.domain.checkout.QuoteOrderUseCase
 import com.amaxonia.kiosk.domain.checkout.YappyCheckoutUseCase
 import com.amaxonia.kiosk.domain.flow.CheckoutFlowPolicy
+import com.amaxonia.kiosk.domain.payment.ConfigurablePaymentTerminal
 import com.amaxonia.kiosk.domain.payment.PaymentMethod
 import com.amaxonia.kiosk.domain.payment.PaymentTerminal
 import com.amaxonia.kiosk.domain.session.SessionResetter
 import com.amaxonia.kiosk.hardware.locktask.LockTaskController
 import com.amaxonia.kiosk.hardware.printer.KioskPrinter
 import com.amaxonia.kiosk.hardware.printer.SunmiPrinterManager
+import com.amaxonia.kiosk.hardware.terminal.SimulatedPaymentTerminal
+import com.amaxonia.kiosk.hardware.terminal.SunmiVePaymentTerminal
 import com.amaxonia.kiosk.ui.accessibility.AccessibilityManager
 import com.amaxonia.kiosk.ui.idle.IdleTimerManager
 import com.amaxonia.kiosk.ui.payment.CompletedOrderInfo
@@ -31,6 +35,7 @@ import io.ktor.client.HttpClient
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.filterNotNull
@@ -41,6 +46,7 @@ import java.io.File
 
 private const val TAG = "AppGraph"
 private const val DEFAULT_DISPATCH = "RETIRO_MOSTRADOR"
+private const val CONFIG_REFRESH_MS = 10 * 60 * 1000L
 
 /** Composition root (ADR-001): every dependency of the kiosk is built here, by hand. */
 class AppGraph(
@@ -71,7 +77,22 @@ class AppGraph(
     val completedOrderState: MutableStateFlow<CompletedOrderInfo?> = MutableStateFlow(null)
     val database: KioskDatabase = KioskDatabase.build(context)
     val pendingPaymentDao: PendingPaymentDao = database.pendingPaymentDao()
-    val paymentTerminal: PaymentTerminal = FlavorModule.paymentTerminal()
+
+    /** Answers chosen on screen when the caja has the simulator selected. */
+    val simulatedTerminal: SimulatedPaymentTerminal = SimulatedPaymentTerminal()
+    private val terminalHttpClient: HttpClient by lazy { SunmiVePaymentTerminal.createHttpClient() }
+
+    /** Card terminal of the caja (each country registers its own driver), else the one of the build flavor. */
+    val paymentTerminal: PaymentTerminal =
+        ConfigurablePaymentTerminal(
+            fallback = FlavorModule.paymentTerminal(),
+            drivers =
+                mapOf(
+                    SunmiVePaymentTerminal.DRIVER to { terminal -> SunmiVePaymentTerminal(terminalHttpClient, terminal) },
+                    SimulatedPaymentTerminal.DRIVER to { simulatedTerminal },
+                ),
+            config = { config.value?.cardTerminal },
+        )
     val printer: KioskPrinter = SunmiPrinterManager(context, appScope)
     val checkoutUseCase: CheckoutOrderUseCase =
         CheckoutOrderUseCase(
@@ -79,6 +100,7 @@ class AppGraph(
             paymentTerminal = paymentTerminal,
             pendingPaymentDao = pendingPaymentDao,
         )
+    val paymentReviewUseCase: PaymentReviewUseCase = PaymentReviewUseCase(apiClient, pendingPaymentDao, checkoutUseCase)
     val yappyCheckoutUseCase: YappyCheckoutUseCase = YappyCheckoutUseCase(apiClient, checkoutUseCase)
     val checkoutSession: CheckoutSession = CheckoutSession(paymentTerminal, yappyCheckoutUseCase, appScope)
     val quoteOrderUseCase: QuoteOrderUseCase = QuoteOrderUseCase(checkoutUseCase, checkoutSession)
@@ -107,8 +129,10 @@ class AppGraph(
     fun start() {
         appScope.launch(Dispatchers.IO) {
             tokenStorage.warmUp()
+            paymentReviewUseCase.recoverInterruptedCharges()
             syncPendingPayments()
         }
+        appScope.launch(Dispatchers.IO) { keepConfigFresh() }
         config
             .filterNotNull()
             .onEach {
@@ -120,6 +144,17 @@ class AppGraph(
             .filterNotNull()
             .onEach { mediaPreloader.preloadCatalog(it) }
             .launchIn(appScope)
+    }
+
+    /**
+     * A kiosk can stay on the attract loop for hours: picks up the day's exchange rate and a terminal
+     * changed in Flow. Never while a customer is ordering, so prices do not move under their hands.
+     */
+    private suspend fun keepConfigFresh() {
+        while (true) {
+            delay(CONFIG_REFRESH_MS)
+            if (config.value != null && orderGraph.lines.value.isEmpty()) configRepository.refresh()
+        }
     }
 
     /** Clears everything tied to the current customer. Every path back to Attract goes through here. */
@@ -158,7 +193,10 @@ class AppGraph(
     /** Retries paid-but-unregistered orders from the Room outbox. */
     fun syncPendingPayments() {
         appScope.launch(Dispatchers.IO) {
-            runCatching { checkoutUseCase.syncPendingPayments() }
+            runCatching {
+                paymentReviewUseCase.reportToServer()
+                checkoutUseCase.syncPendingPayments()
+            }
                 .onSuccess { results ->
                     if (results.isNotEmpty()) {
                         Log.i(TAG, "Outbox sync: ${results.count { it.success }}/${results.size} registered")
