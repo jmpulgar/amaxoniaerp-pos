@@ -9,6 +9,7 @@ import com.amaxoniaerp.features.clients.application.ClientLookupService
 import com.amaxoniaerp.features.companies.domain.CompanyService
 import com.amaxoniaerp.features.electronicinvoice.application.ElectronicInvoiceProcessorFactory
 import com.amaxoniaerp.features.electronicinvoice.pac.thefactory.TheFactoryHkaRucSoapClient
+import com.amaxoniaerp.features.kiosk.application.KioskFiscalService
 import com.amaxoniaerp.features.kiosk.application.KioskService
 import com.amaxoniaerp.features.kiosk.application.KioskYappyService
 import com.amaxoniaerp.features.kiosk.application.PlaceKioskOrderService
@@ -24,7 +25,10 @@ import com.amaxoniaerp.features.kiosk.data.KioskOrderRepository
 import com.amaxoniaerp.features.kiosk.data.KioskSchemaInspector
 import com.amaxoniaerp.features.kiosk.data.KioskSettingsRepository
 import com.amaxoniaerp.features.kiosk.data.KioskYappyConfigRepository
+import com.amaxoniaerp.features.kiosk.data.fiscal.FlowFiscalClient
+import com.amaxoniaerp.features.kiosk.data.fiscal.KioskFiscalRepository
 import com.amaxoniaerp.features.kiosk.data.yappy.YappyClient
+import com.amaxoniaerp.features.kiosk.domain.fiscal.FlowFiscalGateway
 import com.amaxoniaerp.features.kiosk.domain.yappy.YappyGateway
 import com.amaxoniaerp.features.kiosk.domain.yappy.YappyQrType
 import com.amaxoniaerp.features.mesas.data.CuentaMesaRepository
@@ -60,11 +64,14 @@ fun buildAppDependencies(application: Application): AppDependencies {
     val feDependencies = buildElectronicInvoiceDependencies(feHttpClient)
     val creditNoteDependencies = buildCreditNoteDependencies(feDependencies, dataBasePath)
     val mesas = buildMesasDependencies(feDependencies.feFactory)
-    val yappyHttpClient = buildYappyHttpClient()
+    val yappyHttpClient = buildPrivateHttpClient()
     application.environment.monitor.subscribe(ApplicationStopped) { yappyHttpClient.close() }
     // Respaldo del tipo de QR Yappy: el valor por empresa sale de parametros_generales.yappy_tipo_qr
     // (columna opcional); si no existe o está vacío se usa YAPPY_QR_TYPE y, por último, DYN.
     val yappyQrType = YappyQrType.fromConfig(application.loadConfigValue("YAPPY_QR_TYPE", "yappy.qrType", dotenv))
+    val flowHttpClient = buildPrivateHttpClient()
+    application.environment.monitor.subscribe(ApplicationStopped) { flowHttpClient.close() }
+    val flowBaseUrl = application.loadConfigValue("FLOW_BASE_URL", "flow.baseUrl", dotenv).orEmpty()
     val kiosk =
         buildKioskDependencies(
             cajaRepository = caja.cajaRepository,
@@ -72,6 +79,7 @@ fun buildAppDependencies(application: Application): AppDependencies {
             processSaleUseCase = mesas.processSaleUseCase,
             yappyGateway = YappyClient(yappyHttpClient),
             yappyQrType = yappyQrType,
+            flowFiscalGateway = FlowFiscalClient(flowHttpClient, flowBaseUrl),
         )
     val clients =
         ClientDependencies(
@@ -120,7 +128,9 @@ private fun buildKioskDependencies(
     processSaleUseCase: ProcessSaleUseCase,
     yappyGateway: YappyGateway,
     yappyQrType: YappyQrType,
+    flowFiscalGateway: FlowFiscalGateway,
 ): KioskDependencies {
+    val databaseResolver = { countryCode: String, companyDb: String -> DatabaseManager.connectToCompanyDb(countryCode, companyDb) }
     // Un solo inspector de esquema: cachea por empresa qué tablas/columnas opcionales existen.
     val schemaInspector = KioskSchemaInspector()
     val settingsRepository = KioskSettingsRepository(schemaInspector)
@@ -146,9 +156,7 @@ private fun buildKioskDependencies(
     val kioskService =
         KioskService(
             unlockRateLimiter = UnlockRateLimiter(),
-            databaseResolver = { countryCode, companyDb ->
-                DatabaseManager.connectToCompanyDb(countryCode, companyDb)
-            },
+            databaseResolver = databaseResolver,
             schemaInspector = schemaInspector,
             kioskSettingsRepository = settingsRepository,
             kioskConfigRepository = KioskConfigRepository(settingsRepository),
@@ -158,23 +166,30 @@ private fun buildKioskDependencies(
             kioskYappyService = kioskYappyService,
             kioskCajaRepository = KioskCajaRepository(cajaRepository),
         )
-    return KioskDependencies(kioskService)
+    val kioskFiscalService =
+        KioskFiscalService(
+            databaseResolver = databaseResolver,
+            orderRepository = kioskOrderRepository,
+            fiscalRepository = KioskFiscalRepository(schemaInspector),
+            flow = flowFiscalGateway,
+        )
+    return KioskDependencies(kioskService, kioskFiscalService)
 }
 
 /**
- * Cliente HTTP dedicado a Yappy: timeouts de 15 s y sin plugin de logging para que api-key,
- * secret-key y el token de sesión nunca lleguen a los logs.
+ * Cliente HTTP para servicios que reciben secretos (Yappy, boletos fiscales de Flow): timeouts de
+ * 15 s y sin plugin de logging para que claves, tokens y boletos nunca lleguen a los logs.
  */
-private fun buildYappyHttpClient(): HttpClient =
+private fun buildPrivateHttpClient(): HttpClient =
     HttpClient(CIO) {
         install(HttpTimeout) {
-            requestTimeoutMillis = YAPPY_TIMEOUT_MS
-            connectTimeoutMillis = YAPPY_TIMEOUT_MS
-            socketTimeoutMillis = YAPPY_TIMEOUT_MS
+            requestTimeoutMillis = PRIVATE_HTTP_TIMEOUT_MS
+            connectTimeoutMillis = PRIVATE_HTTP_TIMEOUT_MS
+            socketTimeoutMillis = PRIVATE_HTTP_TIMEOUT_MS
         }
     }
 
-private const val YAPPY_TIMEOUT_MS = 15_000L
+private const val PRIVATE_HTTP_TIMEOUT_MS = 15_000L
 
 private fun resolveAssetsBaseUrls(
     application: Application,

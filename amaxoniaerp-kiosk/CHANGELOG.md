@@ -17,6 +17,28 @@ _Nada todavía._
 
 ---
 
+## [0.0.13] — 2026-12-24
+
+Factura fiscal en Venezuela y registro de clientes.
+
+### Requisitos
+- **Backend nuevo**: `/config` devuelve `fiscalPrinter`; rutas `/orders/{id}/fiscal/job`, `/orders/{id}/fiscal/confirm` y `/fiscal/pending`; la cotización acepta `customerName` y `customerAddress`.
+- **Migración**: `2026-12-24-KIOSCO-PEDIDO-FISCAL.sql`.
+- **Admin PHP**: `app/api/kiosco_fiscal.php` y la impresora fiscal configurada en la caja del kiosco (Caja › Impresora fiscal).
+- El kiosco y la impresora fiscal tienen que estar en la misma red.
+
+### Añadido
+- **Factura fiscal (Venezuela):** después del cobro, el kiosco imprime la factura en la máquina fiscal de la caja. Flow arma el documento e interpreta la respuesta; el kiosco sólo lo lleva a la impresora.
+- **Número fiscal en cada factura:** se guardan el número, el Z y el serial de la máquina, y el cliente ve el número en pantalla.
+- **Facturas fiscales pendientes** en el menú del personal: las ventas que se quedaron sin factura (sin papel, máquina apagada) se imprimen desde ahí. Si se perdió la respuesta y el contador no lo aclara, el personal mira el papel e indica el número.
+- **Registro de clientes (Venezuela):** quien escribe su cédula o RIF (V, E, J, G, P) queda registrado. A las empresas (J, G) se les pide la dirección fiscal.
+
+### Seguridad de la impresión
+- Cada intento se anota en el kiosco antes de enviarlo y nunca se reenvía solo: una venta no puede salir con dos facturas fiscales.
+- Un fallo de la impresora no frena ni anula la venta.
+
+---
+
 ## [0.0.12] — 2026-12-23
 
 | Dato | Valor |

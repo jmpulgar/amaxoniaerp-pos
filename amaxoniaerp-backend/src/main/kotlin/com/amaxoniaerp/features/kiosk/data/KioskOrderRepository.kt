@@ -8,6 +8,7 @@ import com.amaxoniaerp.features.clients.data.ClientsTable
 import com.amaxoniaerp.features.companies.data.ParametrosGeneralesTableFactory
 import com.amaxoniaerp.features.items.data.BaseItemsTable
 import com.amaxoniaerp.features.items.data.ItemsTableFactory
+import com.amaxoniaerp.features.kiosk.domain.FINAL_CONSUMER_CODE
 import com.amaxoniaerp.features.kiosk.domain.KioskComboGroup
 import com.amaxoniaerp.features.kiosk.domain.KioskComboRules
 import com.amaxoniaerp.features.kiosk.domain.KioskItemTaxInfo
@@ -264,7 +265,7 @@ class KioskOrderRepository(
      * POS, en vez de guardar en la venta un `id_cliente` que no corresponde a ningún cliente.
      */
     private fun resolveCustomerId(requested: String?): String? {
-        val value = requested?.trim()?.takeIf { it.isNotBlank() && !it.equals(CONSUMIDOR_FINAL_CODE, ignoreCase = true) }
+        val value = requested?.trim()?.takeIf { it.isNotBlank() && !it.equals(FINAL_CONSUMER_CODE, ignoreCase = true) }
         return value?.let {
             ClientsTable
                 .select(ClientsTable.idCliente)
@@ -622,11 +623,11 @@ class KioskOrderRepository(
                     .singleOrNull()
 
             val customerName = clientRow?.get(ClientsTable.nombre)?.trim()?.takeIf { it.isNotBlank() } ?: "CONSUMIDOR FINAL"
-            val customerRif = clientRow?.get(ClientsTable.rif)?.trim()?.takeIf { it.isNotBlank() } ?: "CF"
+            val customerRif = clientRow?.get(ClientsTable.rif)?.trim()?.takeIf { it.isNotBlank() } ?: FINAL_CONSUMER_CODE
             val customerAddress = clientRow?.get(ClientsTable.direccion)?.trim() ?: ""
             val customerPhone = clientRow?.get(ClientsTable.telefonos)?.trim() ?: ""
             val customerDv = clientRow?.get(ClientsTable.dv)
-            val customerCod = clientRow?.get(ClientsTable.codCliente) ?: "CF"
+            val customerCod = clientRow?.get(ClientsTable.codCliente) ?: FINAL_CONSUMER_CODE
 
             val formaPagoId =
                 runCatching {
@@ -708,7 +709,6 @@ class KioskOrderRepository(
 
 private const val STORAGE_SCALE = 4
 private const val MODIFIER_NAME_MAX_LENGTH = 80
-private const val CONSUMIDOR_FINAL_CODE = "CF"
 
 private data class QuotePricingContext(
     val itemsTable: BaseItemsTable,

@@ -1,6 +1,7 @@
 package com.amaxonia.kiosk.core.network
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonObject
 
 // --- System login (same contract as the POS: contracts/auth/*.json) ---
 
@@ -124,6 +125,8 @@ data class KioskConfigResponse(
     val cardTerminal: KioskCardTerminalConfig? = null,
     /** False where a card may only be charged by a terminal: never offer the manual ("sin pasarela") payment. */
     val manualCardPayment: Boolean? = null,
+    /** The caja has a fiscal printer in Flow: every sale must print its fiscal invoice there. */
+    val fiscalPrinter: Boolean = false,
 )
 
 @Serializable
@@ -211,6 +214,9 @@ data class KioskQuoteRequest(
     val diningMode: String,
     val tableTent: String? = null,
     val customerId: String? = null,
+    /** As typed by the customer; the server registers new customers where the country requires it. */
+    val customerName: String? = null,
+    val customerAddress: String? = null,
     val lines: List<KioskQuoteLineRequest>,
 )
 
@@ -327,6 +333,41 @@ data class KioskPaymentResponse(
     val invoice: KioskInvoiceInfo? = null,
     val dispatch: String,
     val receipt: KioskReceipt,
+)
+
+/** [job] is Flow's `TrabajoFiscal` untouched; null = nothing to print ([fiscalNumber] or [message] say why). */
+@Serializable
+data class KioskFiscalJobResponse(
+    val orderNumber: String,
+    val job: JsonObject? = null,
+    val fiscalNumber: String? = null,
+    val message: String? = null,
+)
+
+/** [answer] is Flow's `RespuestaAgente`; [fiscalNumber] only when the staff read it on the paper. */
+@Serializable
+data class KioskFiscalConfirmRequest(
+    val answer: JsonObject,
+    val fiscalNumber: String? = null,
+)
+
+/** Without [fiscalNumber] the invoice is still pending; [canRetry] = the printer proved it was not printed. */
+@Serializable
+data class KioskFiscalConfirmResponse(
+    val orderNumber: String,
+    val fiscalNumber: String? = null,
+    val canRetry: Boolean = false,
+    val message: String? = null,
+)
+
+/** A sale of this caja without fiscal number. */
+@Serializable
+data class KioskFiscalPendingDto(
+    val orderId: String,
+    val orderNumber: String,
+    val total: String,
+    val charge: KioskChargeDto? = null,
+    val createdAt: String,
 )
 
 @Serializable

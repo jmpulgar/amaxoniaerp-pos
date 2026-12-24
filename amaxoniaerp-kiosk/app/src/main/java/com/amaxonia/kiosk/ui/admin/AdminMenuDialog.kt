@@ -24,6 +24,7 @@ import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.PointOfSale
 import androidx.compose.material.icons.rounded.Print
 import androidx.compose.material.icons.rounded.Receipt
+import androidx.compose.material.icons.rounded.ReceiptLong
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -59,6 +60,9 @@ fun AdminMenuDialog(
     sessionLabel: String? = null,
     unverifiedPayments: Int = 0,
     onReviewPayments: () -> Unit = {},
+    /** Sales without fiscal number; null where the caja has no fiscal printer. */
+    pendingFiscalInvoices: Int? = null,
+    onFiscalInvoices: () -> Unit = {},
 ) {
     val colors = MaterialTheme.colorScheme
     KioskDialog(onDismissRequest = onDismiss) {
@@ -99,6 +103,13 @@ fun AdminMenuDialog(
                             text = stringResource(R.string.admin_review_payments, unverifiedPayments),
                             icon = Icons.Rounded.CreditCard,
                             onClick = onReviewPayments,
+                        )
+                    }
+                    pendingFiscalInvoices?.let { count ->
+                        AdminActionRow(
+                            text = stringResource(R.string.admin_fiscal_pending, count),
+                            icon = Icons.Rounded.ReceiptLong,
+                            onClick = onFiscalInvoices,
                         )
                     }
                     AdminActionRow(

@@ -47,6 +47,8 @@ import com.amaxonia.kiosk.hardware.printer.ReceiptFormatter
 import com.amaxonia.kiosk.ui.accessibility.AccessibilityActions
 import com.amaxonia.kiosk.ui.accessibility.KioskChrome
 import com.amaxonia.kiosk.ui.admin.AdminMenuDialog
+import com.amaxonia.kiosk.ui.admin.FiscalPendingDialog
+import com.amaxonia.kiosk.ui.admin.FiscalPendingViewModel
 import com.amaxonia.kiosk.ui.admin.PaymentReviewDialog
 import com.amaxonia.kiosk.ui.admin.PaymentReviewViewModel
 import com.amaxonia.kiosk.ui.attract.AttractScreen
@@ -282,6 +284,12 @@ fun KioskNavHost(
     val paymentReview = viewModel { PaymentReviewViewModel(appGraph.paymentReviewUseCase) }
     val paymentReviewState by paymentReview.uiState.collectAsStateWithLifecycle()
     LaunchedEffect(showAdminMenu, showPaymentReview) { paymentReview.refresh() }
+    var showFiscalPending by remember { mutableStateOf(false) }
+    val fiscalPending = viewModel { FiscalPendingViewModel(appGraph.fiscalInvoiceUseCase) }
+    val fiscalPendingState by fiscalPending.uiState.collectAsStateWithLifecycle()
+    LaunchedEffect(showAdminMenu, showFiscalPending) {
+        if ((showAdminMenu || showFiscalPending) && appGraph.hasFiscalPrinter()) fiscalPending.refresh()
+    }
     val completedOrder by appGraph.completedOrderState.collectAsStateWithLifecycle()
     val catalog by appGraph.catalogState.collectAsStateWithLifecycle()
     val accessibilityState by appGraph.accessibilityManager.state.collectAsStateWithLifecycle()
@@ -293,6 +301,7 @@ fun KioskNavHost(
     }
     val completeOrder: (CompletedOrderInfo) -> Unit = { info ->
         appGraph.completedOrderState.value = info
+        appGraph.fiscalInvoiceSession.start(info.registeredOrderId)
         navController.navigateAsRoot(KioskDestinations.ORDER_NUMBER)
     }
 
@@ -309,6 +318,11 @@ fun KioskNavHost(
             onReviewPayments = {
                 showAdminMenu = false
                 showPaymentReview = true
+            },
+            pendingFiscalInvoices = fiscalPendingState.invoices.size.takeIf { appGraph.hasFiscalPrinter() },
+            onFiscalInvoices = {
+                showAdminMenu = false
+                showFiscalPending = true
             },
             onChangeCaja = {
                 showAdminMenu = false
@@ -354,6 +368,15 @@ fun KioskNavHost(
             onCharged = paymentReview::confirmCharged,
             onNotCharged = paymentReview::confirmNotCharged,
             onDismiss = { showPaymentReview = false },
+        )
+    }
+    if (showFiscalPending) {
+        FiscalPendingDialog(
+            uiState = fiscalPendingState,
+            onPrint = fiscalPending::print,
+            onCameOut = fiscalPending::confirmPrinted,
+            onNotOut = fiscalPending::confirmNotPrinted,
+            onDismiss = { showFiscalPending = false },
         )
     }
 
@@ -534,7 +557,7 @@ fun KioskNavHost(
 
         composable(KioskDestinations.CUSTOMER_ID) {
             BackHandler { navController.popBackStack() }
-            val customerViewModel = viewModel { CustomerIdViewModel(orderGraph = appGraph.orderGraph) }
+            val customerViewModel = viewModel { CustomerIdViewModel(appGraph.orderGraph, appGraph.config.value?.country) }
             CustomerIdScreen(
                 viewModel = customerViewModel,
                 onCustomerConfirmed = { navController.navigate(KioskDestinations.PAYMENT_METHOD) },
@@ -635,6 +658,7 @@ fun KioskNavHost(
             val order = remember { completedOrder }
             BackHandler(onBack = endSession)
             if (order != null) {
+                val fiscalInvoice by appGraph.fiscalInvoiceSession.status.collectAsStateWithLifecycle()
                 var printFailed by remember { mutableStateOf(false) }
                 var printing by remember { mutableStateOf(true) }
                 LaunchedEffect(order.orderNumber) {
@@ -646,6 +670,7 @@ fun KioskNavHost(
                     onFinish = endSession,
                     receiptPrintFailed = printFailed,
                     receiptPrinting = printing,
+                    fiscalInvoice = fiscalInvoice,
                 )
             } else {
                 LaunchedEffect(Unit) { endSession() }

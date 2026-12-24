@@ -64,7 +64,7 @@ internal fun Route.kioskYappyRoutes(kioskService: KioskService) {
     }
 }
 
-private suspend fun ApplicationCall.requiredPathParameter(
+internal suspend fun ApplicationCall.requiredPathParameter(
     name: String,
     errorMessage: String,
 ): String? {

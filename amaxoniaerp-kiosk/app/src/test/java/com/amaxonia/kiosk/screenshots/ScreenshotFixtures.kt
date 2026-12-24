@@ -2,7 +2,9 @@ package com.amaxonia.kiosk.screenshots
 
 import com.amaxonia.kiosk.core.money.Money
 import com.amaxonia.kiosk.core.network.KioskCategoryDto
+import com.amaxonia.kiosk.core.network.KioskChargeDto
 import com.amaxonia.kiosk.core.network.KioskCurrencyConfig
+import com.amaxonia.kiosk.core.network.KioskFiscalPendingDto
 import com.amaxonia.kiosk.core.network.KioskItemDto
 import com.amaxonia.kiosk.core.network.KioskModifierGroupDto
 import com.amaxonia.kiosk.core.network.KioskModifierOptionDto
@@ -10,6 +12,8 @@ import com.amaxonia.kiosk.core.network.KioskPaymentResponse
 import com.amaxonia.kiosk.core.network.KioskReceipt
 import com.amaxonia.kiosk.domain.cart.OrderGraph
 import com.amaxonia.kiosk.domain.cart.SelectedModifier
+import com.amaxonia.kiosk.domain.fiscal.PendingFiscalInvoice
+import com.amaxonia.kiosk.ui.admin.FiscalPendingUiState
 import com.amaxonia.kiosk.ui.diningmode.MODE_DINE_IN
 import com.amaxonia.kiosk.ui.menu.MenuUiState
 import com.amaxonia.kiosk.ui.payment.CompletedOrderInfo
@@ -170,6 +174,25 @@ object ScreenshotFixtures {
                         ),
                 ),
         )
+
+    /** One sale to print and one whose answer was lost, as the staff of a Venezuelan store sees them. */
+    fun fiscalPending(): FiscalPendingUiState {
+        val sale =
+            KioskFiscalPendingDto(
+                orderId = "ord-1",
+                orderNumber = "K1-041",
+                total = "11.60",
+                charge = KioskChargeDto(amount = "11782.86", currency = "Bs.", rate = "1015.76"),
+                createdAt = "2026-12-24T15:04:00Z",
+            )
+        return FiscalPendingUiState(
+            invoices =
+                listOf(
+                    PendingFiscalInvoice(sale, lost = false),
+                    PendingFiscalInvoice(sale.copy(orderId = "ord-2", orderNumber = "K1-042"), lost = true),
+                ),
+        )
+    }
 
     @Suppress("LongParameterList")
     private fun item(

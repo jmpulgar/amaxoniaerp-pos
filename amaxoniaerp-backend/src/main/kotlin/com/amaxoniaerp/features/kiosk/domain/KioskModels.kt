@@ -5,6 +5,9 @@ import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.LocalDateTime
 
+/** Así manda el kiosco una venta a consumidor final. */
+const val FINAL_CONSUMER_CODE = "CF"
+
 @Serializable
 data class KioskUnlockRequest(
     val password: String,
@@ -66,6 +69,8 @@ data class KioskConfigResponse(
     val cardTerminal: KioskCardTerminalDto? = null,
     /** false = la tarjeta sólo se cobra con [cardTerminal]; nunca se registra "a mano". */
     val manualCardPayment: Boolean? = null,
+    /** true = cada venta se imprime además en la máquina fiscal de la caja (Flow › Caja › Impresora fiscal). */
+    val fiscalPrinter: Boolean = false,
 )
 
 /** Una forma de pago con tarjeta: `id` = `caja_forma_pago.id_forma_pago`; `image` = data URI del ERP. */
@@ -137,9 +142,18 @@ data class KioskQuoteLineRequest(
 data class KioskQuoteRequest(
     val diningMode: String,
     val tableTent: String? = null,
+    /** Id, código o identificación del cliente; ver [isFinalConsumer]. */
     val customerId: String? = null,
+    /** Nombre que escribió el cliente: donde el kiosco registra clientes, se usa si es nuevo. */
+    val customerName: String? = null,
+    /** Dirección fiscal (Venezuela: obligatoria para RIF J, G y C). */
+    val customerAddress: String? = null,
     val lines: List<KioskQuoteLineRequest>,
-)
+) {
+    /** Venta sin datos del cliente: vacío o [FINAL_CONSUMER_CODE]. */
+    val isFinalConsumer: Boolean
+        get() = customerId.isNullOrBlank() || customerId.trim().equals(FINAL_CONSUMER_CODE, ignoreCase = true)
+}
 
 @Serializable
 data class KioskQuoteLineModifierResponse(
@@ -207,6 +221,7 @@ data class KioskPaymentReviewResponse(
 object KioskOrderEstado {
     const val COTIZADO = "COTIZADO"
     const val POR_VERIFICAR = "POR_VERIFICAR"
+    const val FACTURADO = "FACTURADO"
     const val ANULADO = "ANULADO"
 }
 

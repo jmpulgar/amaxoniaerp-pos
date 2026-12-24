@@ -77,6 +77,8 @@ class CheckoutOrderUseCase(
     private val apiClient: KioskApiClient,
     private val paymentTerminal: PaymentTerminal,
     private val pendingPaymentDao: PendingPaymentDao,
+    /** A sale paid earlier has just been registered, with the customer already gone. */
+    private val onLateRegistration: (orderId: String) -> Unit = {},
 ) {
     private val outboxMutex = Mutex()
 
@@ -216,6 +218,7 @@ class CheckoutOrderUseCase(
                 apiClient.payOrder(pending.orderId, pending.toRequest()).fold(
                     onSuccess = {
                         pendingPaymentDao.update(pending.copy(status = PendingPayment.STATUS_SYNCED, lastError = null))
+                        onLateRegistration(pending.orderId)
                         SyncPendingResult(orderId = pending.orderId, success = true)
                     },
                     onFailure = { error ->
@@ -297,6 +300,8 @@ class CheckoutOrderUseCase(
                 diningMode = orderGraph.diningMode.value,
                 tableTent = orderGraph.tableTent.value,
                 customerId = orderGraph.customerId.value,
+                customerName = orderGraph.customerName.value,
+                customerAddress = orderGraph.customerAddress.value.ifBlank { null },
                 lines =
                     orderGraph.lines.value.map { line ->
                         KioskQuoteLineRequest(

@@ -18,11 +18,14 @@ import com.amaxonia.kiosk.domain.checkout.CheckoutSession
 import com.amaxonia.kiosk.domain.checkout.PaymentReviewUseCase
 import com.amaxonia.kiosk.domain.checkout.QuoteOrderUseCase
 import com.amaxonia.kiosk.domain.checkout.YappyCheckoutUseCase
+import com.amaxonia.kiosk.domain.fiscal.FiscalInvoiceSession
+import com.amaxonia.kiosk.domain.fiscal.FiscalInvoiceUseCase
 import com.amaxonia.kiosk.domain.flow.CheckoutFlowPolicy
 import com.amaxonia.kiosk.domain.payment.ConfigurablePaymentTerminal
 import com.amaxonia.kiosk.domain.payment.PaymentMethod
 import com.amaxonia.kiosk.domain.payment.PaymentTerminal
 import com.amaxonia.kiosk.domain.session.SessionResetter
+import com.amaxonia.kiosk.hardware.fiscal.PnpHttpLink
 import com.amaxonia.kiosk.hardware.locktask.LockTaskController
 import com.amaxonia.kiosk.hardware.printer.KioskPrinter
 import com.amaxonia.kiosk.hardware.printer.SunmiPrinterManager
@@ -94,11 +97,21 @@ class AppGraph(
             config = { config.value?.cardTerminal },
         )
     val printer: KioskPrinter = SunmiPrinterManager(context, appScope)
+
+    /** Each fiscal printer protocol registers its link; Flow decides which one every caja uses. */
+    val fiscalInvoiceUseCase: FiscalInvoiceUseCase =
+        FiscalInvoiceUseCase(
+            apiClient = apiClient,
+            dao = database.fiscalPrintDao(),
+            links = mapOf(PnpHttpLink.PROTOCOL to PnpHttpLink()),
+        )
+    val fiscalInvoiceSession: FiscalInvoiceSession = FiscalInvoiceSession(fiscalInvoiceUseCase, appScope, ::hasFiscalPrinter)
     val checkoutUseCase: CheckoutOrderUseCase =
         CheckoutOrderUseCase(
             apiClient = apiClient,
             paymentTerminal = paymentTerminal,
             pendingPaymentDao = pendingPaymentDao,
+            onLateRegistration = fiscalInvoiceSession::printLater,
         )
     val paymentReviewUseCase: PaymentReviewUseCase = PaymentReviewUseCase(apiClient, pendingPaymentDao, checkoutUseCase)
     val yappyCheckoutUseCase: YappyCheckoutUseCase = YappyCheckoutUseCase(apiClient, checkoutUseCase)
@@ -121,6 +134,8 @@ class AppGraph(
     /** Dispatch mode of the company (RETIRO_MOSTRADOR / IMPRESORA_COCINA / MESAS). */
     val dispatch: String
         get() = config.value?.dispatch ?: DEFAULT_DISPATCH
+
+    fun hasFiscalPrinter(): Boolean = config.value?.fiscalPrinter == true
 
     val availablePaymentMethods: List<PaymentMethod>
         get() = CheckoutFlowPolicy.availablePaymentMethods(config.value, paymentTerminal.isAvailable)
@@ -158,7 +173,10 @@ class AppGraph(
     }
 
     /** Clears everything tied to the current customer. Every path back to Attract goes through here. */
-    fun resetSession() = sessionResetter.resetSession()
+    fun resetSession() {
+        fiscalInvoiceSession.reset()
+        sessionResetter.resetSession()
+    }
 
     /** "Cambiar caja" / caja rejected: forget the caja and everything cached for it. */
     fun changeCaja() {
@@ -190,7 +208,7 @@ class AppGraph(
         }
     }
 
-    /** Retries paid-but-unregistered orders from the Room outbox. */
+    /** Retries paid-but-unregistered orders from the Room outbox and fiscal invoices left half done. */
     fun syncPendingPayments() {
         appScope.launch(Dispatchers.IO) {
             runCatching {
@@ -202,6 +220,9 @@ class AppGraph(
                         Log.i(TAG, "Outbox sync: ${results.count { it.success }}/${results.size} registered")
                     }
                 }.onFailure { Log.e(TAG, "Outbox sync failed: ${it.message}", it) }
+        }
+        appScope.launch(Dispatchers.IO) {
+            runCatching { fiscalInvoiceUseCase.settle() }.onFailure { Log.e(TAG, "Fiscal settle failed: ${it.message}", it) }
         }
     }
 }

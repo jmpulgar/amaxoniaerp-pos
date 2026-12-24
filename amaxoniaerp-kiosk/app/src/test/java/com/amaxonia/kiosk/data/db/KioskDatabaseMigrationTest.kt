@@ -123,4 +123,25 @@ class KioskDatabaseMigrationTest {
             assertEquals("Bs. 9,243.45", stored?.chargeText)
             db.close()
         }
+
+    @Test
+    fun `migration up to 5 keeps the payments and can store fiscal prints`() =
+        runBlocking {
+            createVersion1Database()
+
+            val db =
+                KioskDatabase
+                    .withMigrations(Room.databaseBuilder(context, KioskDatabase::class.java, dbName))
+                    .allowMainThreadQueries()
+                    .build()
+            val print = FiscalPrint(orderId = "ord-v5", job = "{}", answer = "{}", countersRead = false)
+            db.fiscalPrintDao().save(print)
+            db.fiscalPrintDao().save(print.copy(countersRead = true, needsStaff = true, lastError = "sin papel"))
+
+            assertEquals("ord-v1", db.pendingPaymentDao().getByOrderId("ord-v1")?.orderId)
+            assertEquals(listOf(print.copy(countersRead = true, needsStaff = true, lastError = "sin papel")), db.fiscalPrintDao().getAll())
+            db.fiscalPrintDao().delete("ord-v5")
+            assertNull(db.fiscalPrintDao().getByOrderId("ord-v5"))
+            db.close()
+        }
 }

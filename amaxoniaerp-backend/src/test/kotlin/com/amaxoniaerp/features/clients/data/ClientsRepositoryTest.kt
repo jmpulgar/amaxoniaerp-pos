@@ -402,6 +402,18 @@ class ClientsRepositoryTest {
         }
 
     @Test
+    fun `en Venezuela una cedula guardada sin letra es la misma persona`() =
+        runBlocking {
+            transaction(database) {
+                ClientsTable.update({ ClientsTable.idCliente eq "client-cash" }) { it[rif] = "21354479" }
+            }
+
+            assertEquals("client-cash", repository.findByIdentification(database, "VE", "V21354479")?.id)
+            assertEquals("client-cash", repository.findByIdentification(database, "VE", "V-21354479")?.id)
+            assertNull(repository.findByIdentification(database, "VE", "E21354479"), "un extranjero con ese número es otra persona")
+        }
+
+    @Test
     fun `createClient en Venezuela deduce el tipo de contribuyente del RIF`() =
         runBlocking {
             val created =

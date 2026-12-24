@@ -38,6 +38,9 @@ El POS (`amaxoniaerp-pos`) es una app operada por personal autenticado, con caja
 20. **Pagado sin factura**: si el cobro se aprueba y la factura falla tras reintentos, el pedido queda `PAGADO_SIN_FACTURA`, se imprime comprobante y se concilia; jamás se recobra. Solo se anula automáticamente ante rechazo de dominio previo a facturar.
 21. **Destino del pedido configurable por empresa** (`RETIRO_MOSTRADOR` | `IMPRESORA_COCINA` | `MESAS`) vía Strategy server-side.
 22. **Medios** migran a `kiosco_media` (tipo, orden, duración, activo) con lectura compatible de `banner_1..3`/`menu_1`.
+23. **Factura en máquina fiscal (Venezuela)**: Flow (`app/api/module/fiscal`) es el único que conoce los protocolos: arma el trabajo, interpreta la respuesta y guarda el número en la factura. El kiosco, que está en la red del local, sólo transporta (`FiscalPrinterLink`, una implementación por `protocolo`) y la API hace de puente con un boleto de un solo uso (`kiosco_pedido.fiscal_ticket`), porque Flow no tiene sesión del kiosco. Agregar una marca con un protocolo ya soportado no toca el kiosco.
+24. **Una factura fiscal no se imprime dos veces**: el intento se anota en Room antes de enviarlo. Si se pierde la respuesta, Flow compara el contador de la máquina antes y después; mientras no se lea, no se imprime otra. Si ni así se sabe, decide el personal mirando el papel. Un fallo de la impresora nunca frena ni anula la venta: queda en «Facturas fiscales pendientes».
+25. **Registro de clientes (Venezuela)**: quien escribe su cédula o RIF queda en `clientes` al cotizar, con las mismas reglas que el POS (`ClientRules`). Se busca con y sin letra para no duplicar. En los demás países el kiosco no crea clientes.
 
 Plan de ejecución detallado: `doc/PLAN_KIOSK_K2.md`.
 

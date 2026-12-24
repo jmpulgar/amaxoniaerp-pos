@@ -19,6 +19,10 @@ jwt:
   realm: ${JWT_REALM:}
   secret: ${JWT_SECRET:}
 
+# Flow ERP (administrativo): la factura fiscal del kiosco se arma y se guarda allá.
+flow:
+  baseUrl: ${FLOW_BASE_URL:https://administrativo.amaxoniaerp.com}
+
 # Imágenes: redirigir a este URL base si no hay archivos locales (ej. listoerp.app)
 assets:
   baseUrl: ${ASSETS_BASE_URL:https://listoerp.app/app/api/data}

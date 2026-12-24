@@ -65,6 +65,20 @@ class CheckoutOrderUseCaseTest {
         }
 
     @Test
+    fun `the quote carries what the customer typed so the server can register them`() {
+        orderGraph.setCustomer(id = "J123456789", name = "Empresa C.A.", address = "Caracas")
+        val company = CheckoutOrderUseCase.buildQuoteRequest(orderGraph)
+        assertEquals(
+            listOf("J123456789", "Empresa C.A.", "Caracas"),
+            listOf(company.customerId, company.customerName, company.customerAddress),
+        )
+
+        orderGraph.reset()
+        val next = CheckoutOrderUseCase.buildQuoteRequest(orderGraph)
+        assertEquals(listOf("CF", null), listOf(next.customerId, next.customerAddress))
+    }
+
+    @Test
     fun `payWithCard charges exactly the quote total and registers method CARD`() =
         runTest {
             val api = happyApi()
@@ -199,7 +213,8 @@ class CheckoutOrderUseCaseTest {
                     method = "YAPPY",
                 ),
             )
-            val useCase = CheckoutOrderUseCase(api.client, FakePaymentTerminal(), fakeDao)
+            val lateRegistrations = mutableListOf<String>()
+            val useCase = CheckoutOrderUseCase(api.client, FakePaymentTerminal(), fakeDao, lateRegistrations::add)
 
             val syncResults = useCase.syncPendingPayments()
 
@@ -208,6 +223,7 @@ class CheckoutOrderUseCaseTest {
             val body = Json.parseToJsonElement(api.requests.single().bodyText()).jsonObject
             assertEquals("YAPPY", body["method"]?.jsonPrimitive?.content)
             assertEquals(PendingPayment.STATUS_SYNCED, fakeDao.getByOrderId("ord-pending-999")?.status)
+            assertEquals("its fiscal invoice can be printed now", listOf("ord-pending-999"), lateRegistrations)
         }
 
     @Test

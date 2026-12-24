@@ -184,7 +184,7 @@ private fun Route.installPosRoutes(deps: AppDependencies) {
     electronicInvoiceRoutes(deps.fiscal.feDependencies.feFactory)
 
     assetsRoutes(assetsBaseUrls = deps.routingConfig.assetsBaseUrls, dataBasePath = deps.routingConfig.dataBasePath)
-    kioskRoutes(deps.kiosk.kioskService)
+    kioskRoutes(deps.kiosk.kioskService, deps.kiosk.kioskFiscalService)
 
     // Rutas auxiliares que aún podrían necesitar refactoring
     clientsRoutes(deps.repositories.clientsRepository, deps.clients.lookupService)

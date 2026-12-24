@@ -2,49 +2,66 @@ package com.amaxonia.kiosk.ui.customer
 
 import androidx.lifecycle.ViewModel
 import com.amaxonia.kiosk.domain.cart.OrderGraph
+import com.amaxonia.kiosk.domain.customer.CustomerDocument
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
-private const val MAX_DOC_LENGTH = 20
 private const val MAX_DV_LENGTH = 4
 private const val MAX_NAME_LENGTH = 80
+private const val MAX_ADDRESS_LENGTH = 120
+private const val MIN_ADDRESS_LENGTH = 4
 
 /** Which field the on-screen numeric keypad is typing into. */
 enum class CustomerField { DOC_NUMBER, DV }
 
+/** First thing missing in the invoice form. */
+enum class CustomerFormError { DOCUMENT, NAME, ADDRESS }
+
 data class CustomerIdUiState(
+    val documents: List<CustomerDocument> = CustomerDocument.of(null),
     val isCustomBilling: Boolean = false,
-    val docType: String = "CEDULA",
+    val document: CustomerDocument = documents.first(),
     val docNumber: String = "",
     val dv: String = "",
     val name: String = "",
-    val errorMessage: String? = null,
+    val address: String = "",
+    val error: CustomerFormError? = null,
     val activeField: CustomerField = CustomerField.DOC_NUMBER,
 ) {
-    /** RUC and Cédula carry a check digit (DV); passports do not. */
-    val hasDv: Boolean
-        get() = docType == "RUC" || docType == "CEDULA"
+    val missing: CustomerFormError?
+        get() =
+            when {
+                !document.isComplete(docNumber) -> CustomerFormError.DOCUMENT
+                name.isBlank() -> CustomerFormError.NAME
+                document.needsAddress && address.trim().length < MIN_ADDRESS_LENGTH -> CustomerFormError.ADDRESS
+                else -> null
+            }
 
     val isValid: Boolean
-        get() = !isCustomBilling || (docNumber.isNotBlank() && name.isNotBlank())
+        get() = !isCustomBilling || missing == null
 }
 
 class CustomerIdViewModel(
     private val orderGraph: OrderGraph,
+    countryCode: String? = null,
 ) : ViewModel() {
-    private val _uiState = MutableStateFlow(CustomerIdUiState())
+    private val _uiState = MutableStateFlow(CustomerIdUiState(documents = CustomerDocument.of(countryCode)))
     val uiState: StateFlow<CustomerIdUiState> = _uiState.asStateFlow()
 
     fun toggleCustomBilling(enabled: Boolean) {
-        _uiState.update { it.copy(isCustomBilling = enabled, errorMessage = null) }
+        _uiState.update { it.copy(isCustomBilling = enabled, error = null) }
     }
 
-    fun onDocTypeChanged(type: String) {
+    fun onDocumentChanged(document: CustomerDocument) {
         _uiState.update {
-            val keepField = type == "RUC" || type == "CEDULA"
-            it.copy(docType = type, activeField = if (keepField) it.activeField else CustomerField.DOC_NUMBER)
+            it.copy(
+                document = document,
+                docNumber = document.clean(it.docNumber),
+                error = null,
+                activeField = if (document.hasDv) it.activeField else CustomerField.DOC_NUMBER,
+            )
         }
     }
 
@@ -70,7 +87,7 @@ class CustomerIdViewModel(
     }
 
     fun onDocNumberChanged(number: String) {
-        _uiState.update { it.copy(docNumber = number.take(MAX_DOC_LENGTH), errorMessage = null) }
+        _uiState.update { it.copy(docNumber = it.document.clean(number), error = null) }
     }
 
     fun onDvChanged(dv: String) {
@@ -78,7 +95,11 @@ class CustomerIdViewModel(
     }
 
     fun onNameChanged(name: String) {
-        _uiState.update { it.copy(name = name.take(MAX_NAME_LENGTH), errorMessage = null) }
+        _uiState.update { it.copy(name = name.take(MAX_NAME_LENGTH), error = null) }
+    }
+
+    fun onAddressChanged(address: String) {
+        _uiState.update { it.copy(address = address.take(MAX_ADDRESS_LENGTH), error = null) }
     }
 
     fun selectConsumidorFinal(onSuccess: () -> Unit) {
@@ -88,25 +109,14 @@ class CustomerIdViewModel(
 
     fun submitCustomCustomer(onSuccess: () -> Unit) {
         val current = _uiState.value
-        if (current.docNumber.isBlank()) {
-            _uiState.update { it.copy(errorMessage = "Ingrese el número de documento / RUC") }
+        current.missing?.let { missing ->
+            _uiState.update { it.copy(error = missing) }
             return
         }
-        if (current.name.isBlank()) {
-            _uiState.update { it.copy(errorMessage = "Ingrese el nombre o razón social") }
-            return
-        }
-
-        val formattedId =
-            if (current.dv.isNotBlank()) {
-                "${current.docNumber.trim()}-${current.dv.trim()}"
-            } else {
-                current.docNumber.trim()
-            }
-
         orderGraph.setCustomer(
-            id = formattedId,
+            id = current.document.format(current.docNumber, current.dv),
             name = current.name.trim(),
+            address = if (current.document.needsAddress) current.address.trim() else "",
         )
         onSuccess()
     }

@@ -183,6 +183,7 @@
     <string name="customer_final_title">Consumidor Final</string>
     <string name="customer_final_desc">Sin datos fiscales · más rápido</string>
     <string name="customer_custom_title">Factura con RUC / Cédula</string>
+    <string name="customer_custom_title_rif">Factura con cédula / RIF</string>
     <string name="customer_custom_desc">Ingresa tus datos para emitir la factura a tu nombre</string>
     <string name="customer_doc_cedula">Cédula</string>
     <string name="customer_doc_ruc">RUC</string>
@@ -190,9 +191,11 @@
     <string name="customer_doc_id">Número de documento</string>
     <string name="customer_dv">DV</string>
     <string name="customer_name">Nombre o razón social</string>
+    <string name="customer_address">Dirección fiscal</string>
     <string name="customer_continue_final">Continuar como Consumidor Final</string>
     <string name="customer_confirm">Confirmar y continuar</string>
-    <string name="customer_error_doc">Ingresa el número de documento</string>
+    <string name="customer_error_doc">Ingresa el número de documento completo</string>
+    <string name="customer_error_address">Ingresa la dirección fiscal</string>
     <string name="customer_error_name">Ingresa el nombre o razón social</string>
 
     <!-- Table Tent Screen -->
@@ -208,6 +211,9 @@
     <string name="order_number_label">Tu número de pedido</string>
     <string name="order_number_take_receipt">Retira tu comprobante impreso abajo</string>
     <string name="order_number_print_failed">Pide tu comprobante en el mostrador</string>
+    <string name="order_number_fiscal_printing">Imprimiendo tu factura fiscal…</string>
+    <string name="order_number_fiscal_printed">Retira tu factura fiscal N.º %1$s</string>
+    <string name="order_number_fiscal_pending">Pide tu factura fiscal en el mostrador</string>
     <string name="order_number_table_dest">Llevaremos tu pedido a la mesa %1$s</string>
     <string name="order_number_table_chip">Mesa %1$s</string>
     <string name="order_number_counter_dest">Retira tu pedido en el mostrador cuando llamen tu número</string>
@@ -228,6 +234,15 @@
     <string name="a11y_language">Idioma</string>
     <string name="a11y_spanish">Español</string>
     <string name="a11y_english">English</string>
+    <string name="admin_fiscal_pending">Facturas fiscales pendientes (%1$d)</string>
+    <string name="admin_fiscal_title">Facturas fiscales pendientes</string>
+    <string name="admin_fiscal_help">Estas ventas ya están registradas, pero su factura todavía no tiene número fiscal.</string>
+    <string name="admin_fiscal_empty">Todas las ventas tienen su factura fiscal.</string>
+    <string name="admin_fiscal_print">Imprimir factura</string>
+    <string name="admin_fiscal_lost">Se perdió la respuesta de la impresora. Busca en el papel si esta factura salió.</string>
+    <string name="admin_fiscal_number">Número de la factura fiscal</string>
+    <string name="admin_fiscal_came_out">Sí salió</string>
+    <string name="admin_fiscal_not_out">No salió, imprimir</string>
     <string name="admin_review_payments">Pagos por verificar (%1$d)</string>
     <string name="admin_review_title">Pagos por verificar</string>
     <string name="admin_review_help">Se perdió la respuesta del punto de pago. Busca cada cobro en el punto y elige qué pasó.</string>

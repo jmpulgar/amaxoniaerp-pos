@@ -1,6 +1,7 @@
 package com.amaxoniaerp.features.kiosk.route
 
 import com.amaxoniaerp.features.kiosk.application.KioskAuthenticationException
+import com.amaxoniaerp.features.kiosk.application.KioskFiscalService
 import com.amaxoniaerp.features.kiosk.application.KioskNotEnabledException
 import com.amaxoniaerp.features.kiosk.application.KioskRateLimitException
 import com.amaxoniaerp.features.kiosk.application.KioskService
@@ -9,6 +10,7 @@ import com.amaxoniaerp.features.kiosk.domain.KioskPaymentReviewResponse
 import com.amaxoniaerp.features.kiosk.domain.KioskQuoteRequest
 import com.amaxoniaerp.features.kiosk.domain.KioskRequestContext
 import com.amaxoniaerp.features.kiosk.domain.KioskUnlockRequest
+import com.amaxoniaerp.features.kiosk.domain.fiscal.FlowFiscalException
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
@@ -29,7 +31,10 @@ import org.slf4j.LoggerFactory
 
 private val kioskRoutesLogger = LoggerFactory.getLogger("com.amaxoniaerp.features.kiosk.route.KioskRoutes")
 
-fun Route.kioskRoutes(kioskService: KioskService) {
+fun Route.kioskRoutes(
+    kioskService: KioskService,
+    fiscalService: KioskFiscalService? = null,
+) {
     route("/api/v1/kiosk") {
         // Mismo token de empresa del POS (POST /auth/login + /auth/company) + X-Kiosk-Caja / X-Kiosk-Prefix.
         authenticate {
@@ -39,6 +44,7 @@ fun Route.kioskRoutes(kioskService: KioskService) {
             kioskPaymentRoute(kioskService)
             kioskPaymentReviewRoutes(kioskService)
             kioskYappyRoutes(kioskService)
+            fiscalService?.let { kioskFiscalRoutes(kioskService, it) }
             kioskUnlockRoute(kioskService)
         }
     }
@@ -204,7 +210,7 @@ private fun Route.kioskUnlockRoute(kioskService: KioskService) {
 /**
  * Lee el cuerpo como [T]; si es inválido responde 400 "Cuerpo de solicitud inválido" y devuelve null.
  */
-private suspend inline fun <reified T : Any> ApplicationCall.receiveOrBadRequest(): T? =
+internal suspend inline fun <reified T : Any> ApplicationCall.receiveOrBadRequest(): T? =
     try {
         receive<T>()
     } catch (e: BadRequestException) {
@@ -217,7 +223,7 @@ private suspend inline fun <reified T : Any> ApplicationCall.receiveOrBadRequest
         respondInvalidBody(e)
     }
 
-private suspend fun ApplicationCall.respondInvalidBody(cause: Exception): Nothing? {
+internal suspend fun ApplicationCall.respondInvalidBody(cause: Exception): Nothing? {
     kioskRoutesLogger.warn("Cuerpo de solicitud inválido en {}: {}", request.uri, cause.message)
     respond(HttpStatusCode.BadRequest, mapOf("error" to "Cuerpo de solicitud inválido"))
     return null
@@ -241,7 +247,7 @@ private suspend inline fun <reified T : Any> ApplicationCall.respondWithEtag(
     }
 }
 
-private suspend fun ApplicationCall.respondOrderError(error: Throwable) {
+internal suspend fun ApplicationCall.respondOrderError(error: Throwable) {
     when (error) {
         is KioskNotEnabledException ->
             respond(
@@ -257,6 +263,11 @@ private suspend fun ApplicationCall.respondOrderError(error: Throwable) {
             respond(
                 HttpStatusCode.Conflict,
                 mapOf("error" to (error.message ?: "Conflicto en estado del pedido")),
+            )
+        is FlowFiscalException ->
+            respond(
+                HttpStatusCode.BadGateway,
+                mapOf("error" to (error.message ?: "No se pudo comunicar con Flow")),
             )
         else ->
             respond(

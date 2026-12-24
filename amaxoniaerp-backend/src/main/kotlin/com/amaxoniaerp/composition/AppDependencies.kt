@@ -11,6 +11,7 @@ import com.amaxoniaerp.features.companies.domain.CompanyService
 import com.amaxoniaerp.features.facturas.data.FacturasRepository
 import com.amaxoniaerp.features.geography.data.GeographyRepository
 import com.amaxoniaerp.features.items.data.ItemsRepository
+import com.amaxoniaerp.features.kiosk.application.KioskFiscalService
 import com.amaxoniaerp.features.kiosk.application.KioskService
 import com.amaxoniaerp.features.mesas.data.CuentaMesaRepository
 import com.amaxoniaerp.features.mesas.data.MesasRepository
@@ -79,6 +80,7 @@ class FiscalDependencies(
 /** Dependencias del módulo Kiosco (emparejamiento, catálogo, cotización, pago y despacho). */
 class KioskDependencies(
     val kioskService: KioskService,
+    val kioskFiscalService: KioskFiscalService,
 )
 
 /**

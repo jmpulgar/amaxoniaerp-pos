@@ -32,6 +32,7 @@ import androidx.compose.material.icons.rounded.Campaign
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Receipt
+import androidx.compose.material.icons.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.Restaurant
 import androidx.compose.material.icons.rounded.ShoppingBag
 import androidx.compose.material.icons.rounded.TableRestaurant
@@ -62,6 +63,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.amaxonia.kiosk.R
+import com.amaxonia.kiosk.domain.fiscal.FiscalInvoiceStatus
 import com.amaxonia.kiosk.ui.components.CountdownRing
 import com.amaxonia.kiosk.ui.components.Depth
 import com.amaxonia.kiosk.ui.components.FlowWaves
@@ -103,18 +105,19 @@ fun OrderNumberScreen(
     modifier: Modifier = Modifier,
     receiptPrintFailed: Boolean = false,
     receiptPrinting: Boolean = false,
+    fiscalInvoice: FiscalInvoiceStatus = FiscalInvoiceStatus.NotUsed,
 ) {
     var secondsRemaining by remember { mutableIntStateOf(AUTO_FINISH_SECONDS) }
-    val printing by rememberUpdatedState(receiptPrinting)
+    val printing by rememberUpdatedState(receiptPrinting || fiscalInvoice == FiscalInvoiceStatus.Printing)
 
     // Restarted when printing fails, so the "ask at the counter" note stays readable for a full countdown.
-    LaunchedEffect(receiptPrintFailed) {
+    LaunchedEffect(receiptPrintFailed, fiscalInvoice == FiscalInvoiceStatus.Pending) {
         secondsRemaining = AUTO_FINISH_SECONDS
         while (secondsRemaining > 0) {
             delay(INTERVAL_MS)
             secondsRemaining -= 1
         }
-        // Never leave while the receipt is still being printed: its outcome decides what the customer must do.
+        // Never leave while a receipt or invoice is still being printed: its outcome decides what the customer must do.
         snapshotFlow { printing }.first { !it }
         onFinish()
     }
@@ -123,7 +126,7 @@ fun OrderNumberScreen(
     val highContrast = LocalHighContrast.current
 
     if (LocalKioskCanvas.current.isLandscape) {
-        LandscapeOrderNumber(orderInfo, onFinish, secondsRemaining, receiptPrintFailed, modifier)
+        LandscapeOrderNumber(orderInfo, onFinish, secondsRemaining, receiptPrintFailed, fiscalInvoice, modifier)
         return
     }
 
@@ -173,7 +176,7 @@ fun OrderNumberScreen(
                         OrderTicket(orderInfo = orderInfo)
                     }
                     Box(modifier = Modifier.padding(top = 48.dp)) {
-                        NextStepsCard(orderInfo = orderInfo, printFailed = receiptPrintFailed)
+                        NextStepsCard(orderInfo = orderInfo, printFailed = receiptPrintFailed, fiscalInvoice = fiscalInvoice)
                     }
                     // Third (empty) slot: SpaceBetween then centers the card in the room left below the ticket.
                     Spacer(Modifier.height(0.dp))
@@ -196,6 +199,7 @@ private fun LandscapeOrderNumber(
     onFinish: () -> Unit,
     secondsRemaining: Int,
     receiptPrintFailed: Boolean,
+    fiscalInvoice: FiscalInvoiceStatus,
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -239,7 +243,7 @@ private fun LandscapeOrderNumber(
             ) {
                 OrderTicket(orderInfo = orderInfo)
                 Spacer(Modifier.height(32.dp))
-                NextStepsCard(orderInfo = orderInfo, printFailed = receiptPrintFailed)
+                NextStepsCard(orderInfo = orderInfo, printFailed = receiptPrintFailed, fiscalInvoice = fiscalInvoice)
                 Spacer(Modifier.height(32.dp))
                 FinishBar(secondsRemaining = secondsRemaining, onFinish = onFinish)
             }
@@ -391,6 +395,7 @@ private fun destinationChip(orderInfo: CompletedOrderInfo): Pair<ImageVector, St
 private fun NextStepsCard(
     orderInfo: CompletedOrderInfo,
     printFailed: Boolean,
+    fiscalInvoice: FiscalInvoiceStatus,
 ) {
     val colors = MaterialTheme.colorScheme
     KioskCard(modifier = Modifier.fillMaxWidth()) {
@@ -413,8 +418,30 @@ private fun NextStepsCard(
                 tint = if (printFailed) colors.error else colors.primary,
                 container = if (printFailed) colors.errorContainer else colors.primaryContainer,
             )
+            FiscalInvoiceStep(fiscalInvoice)
         }
     }
+}
+
+/** Nothing where the caja has no fiscal printer. */
+@Composable
+private fun FiscalInvoiceStep(status: FiscalInvoiceStatus) {
+    val colors = MaterialTheme.colorScheme
+    val text =
+        when (status) {
+            FiscalInvoiceStatus.NotUsed -> return
+            FiscalInvoiceStatus.Printing -> stringResource(R.string.order_number_fiscal_printing)
+            is FiscalInvoiceStatus.Printed -> stringResource(R.string.order_number_fiscal_printed, status.fiscalNumber)
+            FiscalInvoiceStatus.Pending -> stringResource(R.string.order_number_fiscal_pending)
+        }
+    val pending = status == FiscalInvoiceStatus.Pending
+    HorizontalDivider(modifier = Modifier.padding(vertical = 24.dp), thickness = 2.dp, color = colors.outlineVariant)
+    NextStepRow(
+        icon = if (pending) Icons.Rounded.ErrorOutline else Icons.Rounded.ReceiptLong,
+        text = text,
+        tint = if (pending) colors.error else colors.primary,
+        container = if (pending) colors.errorContainer else colors.primaryContainer,
+    )
 }
 
 @Composable

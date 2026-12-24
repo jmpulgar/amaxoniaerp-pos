@@ -49,6 +49,10 @@ class OrderGraph {
     private val _customerName = MutableStateFlow("Consumidor Final")
     val customerName: StateFlow<String> = _customerName.asStateFlow()
 
+    /** Only asked where the invoice needs it (Venezuela, legal persons). */
+    private val _customerAddress = MutableStateFlow("")
+    val customerAddress: StateFlow<String> = _customerAddress.asStateFlow()
+
     private val _currencyConfig = MutableStateFlow(KioskCurrencyConfig())
     val currencyConfig: StateFlow<KioskCurrencyConfig> = _currencyConfig.asStateFlow()
 
@@ -113,16 +117,17 @@ class OrderGraph {
     fun setCustomer(
         id: String,
         name: String,
+        address: String = "",
     ) {
         _customerId.value = id
         _customerName.value = name
+        _customerAddress.value = address
     }
 
     fun reset() {
         _lines.value = emptyList()
         _diningMode.value = "COMER_AQUI"
         _tableTent.value = null
-        _customerId.value = "CF"
-        _customerName.value = "Consumidor Final"
+        setCustomer(id = "CF", name = "Consumidor Final")
     }
 }

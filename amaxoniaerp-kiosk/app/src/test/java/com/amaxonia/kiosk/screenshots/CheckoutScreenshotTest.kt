@@ -5,6 +5,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import com.amaxonia.kiosk.core.money.Money
 import com.amaxonia.kiosk.core.network.KioskChargeDto
 import com.amaxonia.kiosk.domain.cart.OrderGraph
+import com.amaxonia.kiosk.domain.customer.CustomerDocument
+import com.amaxonia.kiosk.domain.fiscal.FiscalInvoiceStatus
 import com.amaxonia.kiosk.domain.payment.PaymentMethod
 import com.amaxonia.kiosk.ui.components.LocalPriceSymbol
 import com.amaxonia.kiosk.ui.customer.CustomerIdScreen
@@ -79,6 +81,21 @@ class CheckoutScreenshotTest {
             viewModel.onNameChanged("María González")
         }
         shots.snap(if (custom) "07_customer_id_invoice" else "07_customer_id", variant) {
+            CustomerIdScreen(viewModel = viewModel, onCustomerConfirmed = {}, onBack = {})
+        }
+    }
+
+    @Test
+    fun customerIdVenezuela() {
+        val viewModel =
+            CustomerIdViewModel(OrderGraph(), "VE").apply {
+                toggleCustomBilling(true)
+                onDocumentChanged(CustomerDocument.VE_JURIDICO)
+                "123456789".forEach(::onKeypadInput)
+                onNameChanged("Inversiones Ávila C.A.")
+                submitCustomCustomer {}
+            }
+        shots.snap("07_customer_id_venezuela", Variant.NORMAL) {
             CustomerIdScreen(viewModel = viewModel, onCustomerConfirmed = {}, onBack = {})
         }
     }
@@ -221,4 +238,17 @@ class CheckoutScreenshotTest {
                 receiptPrintFailed = true,
             )
         }
+
+    @Test
+    fun orderNumberFiscalPrinted() = orderNumberFiscal("printed", FiscalInvoiceStatus.Printed("00000321"))
+
+    @Test
+    fun orderNumberFiscalPending() = orderNumberFiscal("pending", FiscalInvoiceStatus.Pending)
+
+    private fun orderNumberFiscal(
+        name: String,
+        status: FiscalInvoiceStatus,
+    ) = shots.snap("12_order_number_fiscal_$name", orderingScreen = false, settleMs = 1_200L) {
+        OrderNumberScreen(orderInfo = ScreenshotFixtures.completedOrder(), onFinish = {}, fiscalInvoice = status)
+    }
 }

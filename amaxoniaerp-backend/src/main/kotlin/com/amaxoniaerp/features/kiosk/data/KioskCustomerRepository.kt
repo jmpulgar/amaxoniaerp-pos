@@ -1,11 +1,29 @@
 package com.amaxoniaerp.features.kiosk.data
 
 import com.amaxoniaerp.core.database.dbQuery
+import com.amaxoniaerp.features.clients.data.ClientsRepository
 import com.amaxoniaerp.features.clients.data.ClientsTable
+import com.amaxoniaerp.features.clients.domain.CreateClientRequest
 import org.jetbrains.exposed.sql.Database
 
-/** Resuelve el cliente genérico del kiosco a partir del código configurado en el ERP. */
-class KioskCustomerRepository {
+/** Clientes del kiosco: el genérico configurado en el ERP y los que piden factura con sus datos. */
+class KioskCustomerRepository(
+    private val clientsRepository: ClientsRepository = ClientsRepository(),
+) {
+    /** `clientes.id_cliente` de esa cédula o RIF, con o sin separadores; null si no existe. */
+    suspend fun findByIdentification(
+        database: Database,
+        countryCode: String,
+        identification: String,
+    ): String? = clientsRepository.findByIdentification(database, countryCode, identification)?.id?.trim()
+
+    /** Alta igual que la del POS; devuelve `clientes.id_cliente`. */
+    suspend fun create(
+        database: Database,
+        countryCode: String,
+        client: CreateClientRequest,
+    ): String = clientsRepository.createClient(database, countryCode, client).id.trim()
+
     /**
      * `clientes.id_cliente` del cliente con `cod_cliente` = [code] (también sin ceros a la
      * izquierda, igual que `ClientsRepository.getDefaultClient`); null si no existe.

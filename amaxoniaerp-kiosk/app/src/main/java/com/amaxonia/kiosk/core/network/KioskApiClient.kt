@@ -18,6 +18,7 @@ import io.ktor.http.contentType
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.serialization.json.JsonObject
 import java.io.IOException
 import kotlin.coroutines.cancellation.CancellationException
 
@@ -194,6 +195,38 @@ class KioskApiClient(
             val response = httpClient.post("${baseUrl}api/v1/kiosk/orders/$orderId/payment/$action")
             checkResponse(response)
             response.body<KioskPaymentReviewResponse>()
+        }
+
+    /** What has to be sent to the fiscal printer for a registered sale. */
+    suspend fun requestFiscalJob(orderId: String): Result<KioskFiscalJobResponse> =
+        runCatching {
+            val response = httpClient.post("${baseUrl}api/v1/kiosk/orders/$orderId/fiscal/job")
+            checkResponse(response)
+            response.body<KioskFiscalJobResponse>()
+        }
+
+    /** Hands over what the printer answered; Flow saves the fiscal number in the invoice. */
+    suspend fun confirmFiscalInvoice(
+        orderId: String,
+        answer: JsonObject,
+        fiscalNumber: String? = null,
+    ): Result<KioskFiscalConfirmResponse> =
+        runCatching {
+            val response =
+                httpClient.post("${baseUrl}api/v1/kiosk/orders/$orderId/fiscal/confirm") {
+                    contentType(ContentType.Application.Json)
+                    setBody(KioskFiscalConfirmRequest(answer, fiscalNumber))
+                }
+            checkResponse(response)
+            response.body<KioskFiscalConfirmResponse>()
+        }
+
+    /** Sales of this caja whose invoice still has no fiscal number. */
+    suspend fun getFiscalPending(): Result<List<KioskFiscalPendingDto>> =
+        runCatching {
+            val response = httpClient.get("${baseUrl}api/v1/kiosk/fiscal/pending")
+            checkResponse(response)
+            response.body<List<KioskFiscalPendingDto>>()
         }
 
     /** Creates a Yappy charge for the quoted order; the server fixes the amount to the quote total. */

@@ -1,6 +1,7 @@
 package com.amaxoniaerp.features.kiosk.data
 
 import com.amaxoniaerp.core.database.dbQuery
+import com.amaxoniaerp.features.kiosk.domain.FINAL_CONSUMER_CODE
 import com.amaxoniaerp.features.kiosk.domain.KioskConfigResponse
 import com.amaxoniaerp.features.kiosk.domain.KioskCurrency
 import com.amaxoniaerp.features.kiosk.domain.KioskCurrencyConfig
@@ -37,7 +38,7 @@ class KioskConfigRepository(
             media = settings.mediaFiles.map { toMediaItem(it, normalizedCountry, companyDb) },
             diningModes = settings.diningModes,
             dispatch = settings.dispatch,
-            defaultCustomerId = settings.defaultCodClienteFactura ?: DEFAULT_CUSTOMER_CODE,
+            defaultCustomerId = settings.defaultCodClienteFactura ?: FINAL_CONSUMER_CODE,
             currency = currencyConfig,
             country = normalizedCountry,
             paymentMethods = listOf(KioskPaymentMethod.CARD),
@@ -69,7 +70,6 @@ class KioskConfigRepository(
 
 private const val PAIS_ID_VENEZUELA = 232
 private const val NO_EXCHANGE_RATE = "1.0000"
-private const val DEFAULT_CUSTOMER_CODE = "CF"
 private const val MEDIA_IMAGE = "IMAGE"
 private const val MEDIA_VIDEO = "VIDEO"
 private const val IMAGE_DURATION_SEC = 8

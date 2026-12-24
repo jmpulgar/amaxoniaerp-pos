@@ -15,6 +15,8 @@ data class CompletedOrderInfo(
     val tableTent: String?,
     val total: Money,
     val paymentResponse: KioskPaymentResponse,
+    /** Set once the sale is registered; its fiscal invoice can only be printed then. */
+    val registeredOrderId: String? = null,
     /** Voucher text of the card terminal, printed with the receipt. */
     val cardVoucher: String? = null,
 )
@@ -37,6 +39,7 @@ fun CheckoutResult.toCompletedOrderInfo(
                 tableTent = orderGraph.tableTent.value,
                 total = Money.fromString(quote.total),
                 paymentResponse = paymentResponse,
+                registeredOrderId = quote.orderId.takeIf { paymentResponse.invoice != null },
                 cardVoucher = payment.voucher,
             )
         is CheckoutResult.PaidPendingSync ->

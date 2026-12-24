@@ -11,6 +11,8 @@ import com.amaxoniaerp.features.kiosk.data.KioskCustomerRepository
 import com.amaxoniaerp.features.kiosk.data.KioskOrderRepository
 import com.amaxoniaerp.features.kiosk.data.KioskSchemaInspector
 import com.amaxoniaerp.features.kiosk.data.KioskSettingsRepository
+import com.amaxoniaerp.features.kiosk.data.fiscal.KioskFiscalRepository
+import com.amaxoniaerp.features.kiosk.domain.FINAL_CONSUMER_CODE
 import com.amaxoniaerp.features.kiosk.domain.KioskCatalogResponse
 import com.amaxoniaerp.features.kiosk.domain.KioskConfigResponse
 import com.amaxoniaerp.features.kiosk.domain.KioskPayResponse
@@ -74,6 +76,8 @@ class KioskService(
     private val kioskCardOptionRepository = KioskCardOptionRepository()
     private val cardTerminalRepository = KioskCardTerminalRepository(schemaInspector)
     private val paymentReviewService = KioskPaymentReviewService(kioskOrderRepository)
+    private val customerService = KioskCustomerService(kioskCustomerRepository)
+    private val fiscalRepository = KioskFiscalRepository(schemaInspector)
 
     private val json =
         Json {
@@ -95,7 +99,7 @@ class KioskService(
             kioskCajaRepository.findActiveCaja(database, selection.countryCode, selection.idCaja, selection.userId)
                 ?: return null
         val settings = kioskSettingsRepository.load(database)
-        val defaultCode = settings.defaultCodClienteFactura ?: DEFAULT_CUSTOMER_CODE
+        val defaultCode = settings.defaultCodClienteFactura ?: FINAL_CONSUMER_CODE
         val idClienteGenerico = kioskCustomerRepository.resolveClientId(database, defaultCode) ?: defaultCode
 
         return KioskRequestContext(
@@ -179,6 +183,7 @@ class KioskService(
                     cardOptions = if (terminalRequired) emptyList() else kioskCardOptionRepository.list(database),
                     cardTerminal = cardTerminal?.toDto(),
                     manualCardPayment = if (terminalRequired) false else null,
+                    fiscalPrinter = fiscalRepository.hasPrinter(database, kioskContext.countryCode, kioskContext.idCaja),
                     version = 0,
                 )
             val contentHash = sha256(json.encodeToString(KioskConfigResponse.serializer(), unversioned))
@@ -216,7 +221,7 @@ class KioskService(
                 database = database,
                 kioskContext = kioskContext,
                 idempotencyKey = idempotencyKey,
-                request = request,
+                request = customerService.resolve(database, kioskContext.countryCode, request),
             )
         }
 
@@ -304,8 +309,6 @@ class KioskService(
         return bytes.joinToString("") { "%02x".format(it) }
     }
 }
-
-private const val DEFAULT_CUSTOMER_CODE = "CF"
 
 /** 7 dígitos hex (28 bits) caben en un Int positivo. */
 private const val VERSION_HEX_DIGITS = 7

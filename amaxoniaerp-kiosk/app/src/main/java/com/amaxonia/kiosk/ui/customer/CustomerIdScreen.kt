@@ -1,5 +1,6 @@
 package com.amaxonia.kiosk.ui.customer
 
+import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
@@ -32,6 +33,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.rounded.AccountBalance
 import androidx.compose.material.icons.rounded.Badge
 import androidx.compose.material.icons.rounded.Business
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -57,12 +59,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.amaxonia.kiosk.R
+import com.amaxonia.kiosk.domain.customer.CustomerDocument
 import com.amaxonia.kiosk.ui.components.Depth
 import com.amaxonia.kiosk.ui.components.KioskButton
 import com.amaxonia.kiosk.ui.components.KioskButtonStyle
 import com.amaxonia.kiosk.ui.components.KioskCard
+import com.amaxonia.kiosk.ui.components.KioskCtaHeight
 import com.amaxonia.kiosk.ui.components.KioskHeader
 import com.amaxonia.kiosk.ui.components.KioskSegmentedControl
+import com.amaxonia.kiosk.ui.components.KioskTouchTarget
 import com.amaxonia.kiosk.ui.components.NumericKeypad
 import com.amaxonia.kiosk.ui.components.ScrollableFillColumn
 import com.amaxonia.kiosk.ui.components.brushTint
@@ -72,8 +77,6 @@ import com.amaxonia.kiosk.ui.theme.KioskColors
 import com.amaxonia.kiosk.ui.theme.LocalHighContrast
 import com.amaxonia.kiosk.ui.theme.LocalKioskCanvas
 
-private val DocTypes = listOf("CEDULA", "RUC", "PASAPORTE")
-private const val PASSPORT_INDEX = 2
 private const val ICON_RATIO = 0.52f
 private const val LANDSCAPE_SIDE_WEIGHT = 0.8f
 
@@ -149,7 +152,7 @@ fun CustomerIdScreen(
                 }
                 val invoiceCard: @Composable (Modifier) -> Unit = { cardModifier ->
                     CustomerOptionCard(
-                        title = stringResource(R.string.customer_custom_title),
+                        title = stringResource(uiState.invoiceTitle),
                         subtitle = stringResource(R.string.customer_custom_desc),
                         icon = Icons.Rounded.ReceiptLong,
                         isSelected = uiState.isCustomBilling,
@@ -223,7 +226,6 @@ private fun LandscapeInvoiceForm(
     onCustomerConfirmed: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val isPassport = uiState.docType == DocTypes[PASSPORT_INDEX]
     Column(modifier = modifier.padding(horizontal = 32.dp, vertical = 16.dp)) {
         Text(
             text = stringResource(R.string.customer_title),
@@ -254,7 +256,7 @@ private fun LandscapeInvoiceForm(
                     modifier = Modifier.fillMaxWidth(),
                 )
                 CustomerOptionCard(
-                    title = stringResource(R.string.customer_custom_title),
+                    title = stringResource(uiState.invoiceTitle),
                     subtitle = stringResource(R.string.customer_custom_desc),
                     icon = Icons.Rounded.ReceiptLong,
                     isSelected = true,
@@ -282,15 +284,7 @@ private fun LandscapeInvoiceForm(
                 )
             }
             Box(modifier = Modifier.weight(LANDSCAPE_SIDE_WEIGHT).padding(16.dp)) {
-                if (!isPassport) {
-                    NumericKeypad(
-                        onDigit = viewModel::onKeypadInput,
-                        onBackspace = viewModel::onKeypadBackspace,
-                        extraKey = "-",
-                        onExtraKey = { viewModel.onKeypadInput('-') },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
+                DocumentKeypad(uiState = uiState, viewModel = viewModel)
             }
         }
     }
@@ -435,22 +429,58 @@ private fun CustomBillingForm(
     viewModel: CustomerIdViewModel,
     modifier: Modifier = Modifier,
 ) {
-    val isPassport = uiState.docType == DocTypes[PASSPORT_INDEX]
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(24.dp)) {
         BillingFields(uiState = uiState, viewModel = viewModel)
-        if (!isPassport) {
-            NumericKeypad(
-                onDigit = viewModel::onKeypadInput,
-                onBackspace = viewModel::onKeypadBackspace,
-                extraKey = "-",
-                onExtraKey = { viewModel.onKeypadInput('-') },
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
+        DocumentKeypad(uiState = uiState, viewModel = viewModel)
     }
 }
 
-/** Document type, document number (+ DV), name and the validation message. */
+/** Only for documents made of digits; the others use the system keyboard. */
+@Composable
+private fun DocumentKeypad(
+    uiState: CustomerIdUiState,
+    viewModel: CustomerIdViewModel,
+) {
+    if (!uiState.document.numeric) return
+    NumericKeypad(
+        onDigit = viewModel::onKeypadInput,
+        onBackspace = viewModel::onKeypadBackspace,
+        extraKey = if (uiState.document.letter == null) "-" else null,
+        onExtraKey = { viewModel.onKeypadInput('-') },
+        // The address takes one more field: shorter keys keep the "0" row on screen.
+        keyHeight = if (uiState.document.needsAddress) KioskTouchTarget else KioskCtaHeight,
+        modifier = Modifier.fillMaxWidth(),
+    )
+}
+
+@Composable
+private fun CustomerDocument.optionLabel(): String =
+    when (this) {
+        CustomerDocument.CEDULA -> stringResource(R.string.customer_doc_cedula)
+        CustomerDocument.RUC -> stringResource(R.string.customer_doc_ruc)
+        CustomerDocument.PASAPORTE -> stringResource(R.string.customer_doc_passport)
+        else -> letter.toString()
+    }
+
+private val CustomerDocument.icon: ImageVector
+    get() =
+        when (this) {
+            CustomerDocument.CEDULA, CustomerDocument.VE_CEDULA, CustomerDocument.VE_EXTRANJERO -> Icons.Rounded.Badge
+            CustomerDocument.RUC, CustomerDocument.VE_JURIDICO -> Icons.Rounded.Business
+            CustomerDocument.VE_GOBIERNO -> Icons.Rounded.AccountBalance
+            CustomerDocument.PASAPORTE, CustomerDocument.VE_PASAPORTE -> Icons.Rounded.Flight
+        }
+
+@get:StringRes
+private val CustomerFormError.message: Int
+    get() =
+        when (this) {
+            CustomerFormError.DOCUMENT -> R.string.customer_error_doc
+            CustomerFormError.NAME -> R.string.customer_error_name
+            CustomerFormError.ADDRESS -> R.string.customer_error_address
+        }
+
+/** Document type, document number (+ DV), name (+ address) and the validation message. */
 @Composable
 private fun BillingFields(
     uiState: CustomerIdUiState,
@@ -458,22 +488,15 @@ private fun BillingFields(
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
-    val isPassport = uiState.docType == DocTypes[PASSPORT_INDEX]
-
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(24.dp)) {
         KioskSegmentedControl(
-            options =
-                listOf(
-                    stringResource(R.string.customer_doc_cedula) to Icons.Rounded.Badge,
-                    stringResource(R.string.customer_doc_ruc) to Icons.Rounded.Business,
-                    stringResource(R.string.customer_doc_passport) to Icons.Rounded.Flight,
-                ),
-            selectedIndex = DocTypes.indexOf(uiState.docType).coerceAtLeast(0),
-            onSelect = { index -> viewModel.onDocTypeChanged(DocTypes[index]) },
+            options = uiState.documents.map { it.optionLabel() to it.icon },
+            selectedIndex = uiState.documents.indexOf(uiState.document),
+            onSelect = { index -> viewModel.onDocumentChanged(uiState.documents[index]) },
             modifier = Modifier.fillMaxWidth(),
         )
 
-        if (isPassport) {
+        if (!uiState.document.numeric) {
             OutlinedTextField(
                 value = uiState.docNumber,
                 onValueChange = viewModel::onDocNumberChanged,
@@ -489,12 +512,12 @@ private fun BillingFields(
             Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                 KeypadField(
                     label = stringResource(R.string.customer_doc_id),
-                    value = uiState.docNumber,
+                    value = listOfNotNull(uiState.document.letter, uiState.docNumber).joinToString("-"),
                     active = uiState.activeField == CustomerField.DOC_NUMBER,
                     onClick = { viewModel.onActiveFieldChanged(CustomerField.DOC_NUMBER) },
                     modifier = Modifier.weight(1f),
                 )
-                if (uiState.hasDv) {
+                if (uiState.document.hasDv) {
                     KeypadField(
                         label = stringResource(R.string.customer_dv),
                         value = uiState.dv,
@@ -506,29 +529,43 @@ private fun BillingFields(
             }
         }
 
-        OutlinedTextField(
+        KeyboardField(
+            label = stringResource(R.string.customer_name),
             value = uiState.name,
             onValueChange = viewModel::onNameChanged,
-            label = { Text(stringResource(R.string.customer_name), style = MaterialTheme.typography.labelMedium) },
-            textStyle = MaterialTheme.typography.headlineMedium,
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
-            shape = MaterialTheme.shapes.medium,
-            colors = kioskFieldColors(),
-            modifier = Modifier.fillMaxWidth().heightIn(min = 120.dp),
         )
-
-        if (uiState.errorMessage != null) {
-            Text(
-                text =
-                    stringResource(
-                        if (uiState.docNumber.isBlank()) R.string.customer_error_doc else R.string.customer_error_name,
-                    ),
-                style = MaterialTheme.typography.bodyMedium,
-                color = colors.error,
+        if (uiState.document.needsAddress) {
+            KeyboardField(
+                label = stringResource(R.string.customer_address),
+                value = uiState.address,
+                onValueChange = viewModel::onAddressChanged,
             )
         }
+
+        uiState.error?.let {
+            Text(text = stringResource(it.message), style = MaterialTheme.typography.bodyMedium, color = colors.error)
+        }
     }
+}
+
+/** Free text, typed with the system keyboard. */
+@Composable
+private fun KeyboardField(
+    label: String,
+    value: String,
+    onValueChange: (String) -> Unit,
+) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        label = { Text(label, style = MaterialTheme.typography.labelMedium) },
+        textStyle = MaterialTheme.typography.headlineMedium,
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+        shape = MaterialTheme.shapes.medium,
+        colors = kioskFieldColors(),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 120.dp),
+    )
 }
 
 @Composable
@@ -562,6 +599,10 @@ private fun KeypadField(
         )
     }
 }
+
+@get:StringRes
+private val CustomerIdUiState.invoiceTitle: Int
+    get() = if (document.letter == null) R.string.customer_custom_title else R.string.customer_custom_title_rif
 
 /** Text fields styled like the keypad fields: white, brand outline when focused. */
 @Composable

@@ -130,12 +130,14 @@ private fun identificationCandidates(
     val digits = key.drop(1)
     val body = digits.dropLast(1)
     val check = digits.last()
-    return listOf(
+    return listOfNotNull(
         trimmed,
         key,
         "$prefix-$digits",
         "$prefix-$body-$check",
         "$prefix$body-$check",
+        // El sistema anterior guardaba las cédulas venezolanas sin la letra.
+        digits.takeIf { prefix == 'V' },
     ).distinct()
 }
 

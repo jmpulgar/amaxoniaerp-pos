@@ -179,6 +179,7 @@
     <string name="customer_final_title">Final Consumer</string>
     <string name="customer_final_desc">No tax details · fastest</string>
     <string name="customer_custom_title">Invoice with Tax ID / ID card</string>
+    <string name="customer_custom_title_rif">Invoice with ID card / RIF</string>
     <string name="customer_custom_desc">Enter your details to issue the invoice in your name</string>
     <string name="customer_doc_cedula">ID card</string>
     <string name="customer_doc_ruc">Tax ID (RUC)</string>
@@ -186,9 +187,11 @@
     <string name="customer_doc_id">Document number</string>
     <string name="customer_dv">DV</string>
     <string name="customer_name">Name or business name</string>
+    <string name="customer_address">Tax address</string>
     <string name="customer_continue_final">Continue as Final Consumer</string>
     <string name="customer_confirm">Confirm and continue</string>
-    <string name="customer_error_doc">Enter the document number</string>
+    <string name="customer_error_doc">Enter the full document number</string>
+    <string name="customer_error_address">Enter the tax address</string>
     <string name="customer_error_name">Enter the name or business name</string>
 
     <!-- Table Tent Screen -->
@@ -204,6 +207,9 @@
     <string name="order_number_label">Your order number</string>
     <string name="order_number_take_receipt">Take your printed receipt below</string>
     <string name="order_number_print_failed">Ask for your receipt at the counter</string>
+    <string name="order_number_fiscal_printing">Printing your fiscal invoice…</string>
+    <string name="order_number_fiscal_printed">Take your fiscal invoice No. %1$s</string>
+    <string name="order_number_fiscal_pending">Ask for your fiscal invoice at the counter</string>
     <string name="order_number_table_dest">We\'ll bring your order to table %1$s</string>
     <string name="order_number_table_chip">Table %1$s</string>
     <string name="order_number_counter_dest">Pick up your order at the counter when your number is called</string>
@@ -224,6 +230,15 @@
     <string name="a11y_language">Language</string>
     <string name="a11y_spanish">Español</string>
     <string name="a11y_english">English</string>
+    <string name="admin_fiscal_pending">Pending fiscal invoices (%1$d)</string>
+    <string name="admin_fiscal_title">Pending fiscal invoices</string>
+    <string name="admin_fiscal_help">These sales are registered, but their invoice has no fiscal number yet.</string>
+    <string name="admin_fiscal_empty">Every sale has its fiscal invoice.</string>
+    <string name="admin_fiscal_print">Print invoice</string>
+    <string name="admin_fiscal_lost">The printer answer was lost. Check on the paper whether this invoice came out.</string>
+    <string name="admin_fiscal_number">Fiscal invoice number</string>
+    <string name="admin_fiscal_came_out">It came out</string>
+    <string name="admin_fiscal_not_out">Not printed, print it</string>
     <string name="admin_review_payments">Payments to check (%1$d)</string>
     <string name="admin_review_title">Payments to check</string>
     <string name="admin_review_help">The card terminal answer was lost. Find each charge on the terminal and choose what happened.</string>

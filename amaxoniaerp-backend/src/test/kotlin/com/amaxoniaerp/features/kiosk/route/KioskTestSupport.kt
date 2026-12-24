@@ -6,6 +6,7 @@ import com.amaxoniaerp.features.caja.data.SucursalAlmacenTable
 import com.amaxoniaerp.features.caja.data.SucursalTable
 import com.amaxoniaerp.features.caja.data.VendedorTable
 import com.amaxoniaerp.features.clients.data.ClientsTable
+import com.amaxoniaerp.features.kiosk.application.KioskFiscalService
 import com.amaxoniaerp.features.kiosk.application.KioskService
 import com.amaxoniaerp.features.kiosk.data.ComboGroupItemTable
 import com.amaxoniaerp.features.kiosk.data.ComboGroupTable
@@ -205,7 +206,10 @@ internal object KioskTestSupport {
         transaction(database) { SchemaUtils.create(ComboItemTable, ComboGroupTable, ComboGroupItemTable) }
     }
 
-    fun ApplicationTestBuilder.kioskClient(kioskService: KioskService): HttpClient {
+    fun ApplicationTestBuilder.kioskClient(
+        kioskService: KioskService,
+        fiscalService: KioskFiscalService? = null,
+    ): HttpClient {
         install(ServerContentNegotiation) { json(json) }
         install(Authentication) {
             jwt {
@@ -220,7 +224,7 @@ internal object KioskTestSupport {
                 validate { credential -> JWTPrincipal(credential.payload) }
             }
         }
-        routing { kioskRoutes(kioskService) }
+        routing { kioskRoutes(kioskService, fiscalService) }
         return createClient { install(ContentNegotiation) { json(json) } }
     }
 

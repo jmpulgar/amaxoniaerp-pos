@@ -8,6 +8,7 @@ import com.amaxonia.kiosk.domain.cart.OrderGraph
 import com.amaxonia.kiosk.domain.payment.PaymentMethod
 import com.amaxonia.kiosk.ui.accessibility.KioskLanguage
 import com.amaxonia.kiosk.ui.admin.AdminMenuDialog
+import com.amaxonia.kiosk.ui.admin.FiscalPendingDialog
 import com.amaxonia.kiosk.ui.attract.AdminUnlockActions
 import com.amaxonia.kiosk.ui.attract.AttractContent
 import com.amaxonia.kiosk.ui.attract.AttractUiState
@@ -209,6 +210,17 @@ class ResponsiveMatrixScreenshotTest {
                     onTestPrint = {},
                     onReprintLastReceipt = {},
                     onToggleLockTask = {},
+                    onDismiss = {},
+                    pendingFiscalInvoices = 2,
+                )
+            },
+            Shot("15_fiscal_pending", orderingScreen = false, allWindows = true) {
+                Menu()
+                FiscalPendingDialog(
+                    uiState = ScreenshotFixtures.fiscalPending(),
+                    onPrint = {},
+                    onCameOut = { _, _ -> },
+                    onNotOut = {},
                     onDismiss = {},
                 )
             },
