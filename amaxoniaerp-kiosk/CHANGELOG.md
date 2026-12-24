@@ -21,6 +21,13 @@ _Nada todavía._
 
 Factura fiscal en Venezuela y registro de clientes.
 
+| Dato | Valor |
+|---|---|
+| `versionCode` | 13 |
+| Variante | `flowerpProdRelease` |
+| APK | `app/build/outputs/apk/flowerpProd/release/app-flow-kiosko-v0.0.13.apk` |
+| SHA-256 | `B5F016D19BF07C1C3BF4C1C5690487076E00B0082EB6EB85D44C037EE191A1F0` |
+
 ### Requisitos
 - **Backend nuevo**: `/config` devuelve `fiscalPrinter`; rutas `/orders/{id}/fiscal/job`, `/orders/{id}/fiscal/confirm` y `/fiscal/pending`; la cotización acepta `customerName` y `customerAddress`.
 - **Migración**: `2026-12-24-KIOSCO-PEDIDO-FISCAL.sql`.
