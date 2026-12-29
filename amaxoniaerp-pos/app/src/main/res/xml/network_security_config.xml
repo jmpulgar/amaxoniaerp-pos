@@ -11,7 +11,17 @@
     when referenced via `android:networkSecurityConfig`. The legacy
     `android:usesCleartextTraffic` attribute on <application> is ignored
     by the OS at this targetSdk when networkSecurityConfig is set.
+
+    Trust anchors: Android 8-13 do not ship ISRG Root X2, and api.listoerp.app serves a
+    Let's Encrypt chain (YE2 -> Root YE -> X2) without the X1 cross-sign, so the ISRG roots are
+    bundled on top of the system store (same as the kiosk).
 -->
 <network-security-config>
-    <base-config cleartextTrafficPermitted="false" />
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="@raw/isrg_root_x1" />
+            <certificates src="@raw/isrg_root_x2" />
+        </trust-anchors>
+    </base-config>
 </network-security-config>
