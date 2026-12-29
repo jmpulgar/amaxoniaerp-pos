@@ -17,6 +17,26 @@ _Nada todavía._
 
 ---
 
+## [0.0.15] — 2026-12-28
+
+Precios con los decimales configurados en la empresa.
+
+| Dato | Valor |
+|---|---|
+| `versionCode` | 15 |
+| Variante | `flowerpProdRelease` |
+| APK | `app/build/outputs/apk/flowerpProd/release/app-flow-kiosko-v0.0.15.apk` |
+| SHA-256 | `069A13744B614A15774AD5A26FB1BA3D0530D2343C8BC9D51E979CF79FA8E373` |
+
+### Cambiado
+- Los precios unitarios y los extras de combo se muestran con los decimales de la empresa (`decimalesPrecio` de `/config`, de 2 a 5). Los importes (cantidad × precio, totales) siguen con 2 decimales.
+
+### Requisitos
+- Backend con decimales de precio (`06bfd6d`, desplegado el 2026-12-28). Con un backend anterior se usan 2 decimales.
+- Administrativo: la columna de decimales en `parametros_generales` es opcional; sin ella se usan 2.
+
+---
+
 ## [0.0.14] — 2026-12-28
 
 Compatibilidad con los kioscos Sunmi K2 con Android 7.1.2.
