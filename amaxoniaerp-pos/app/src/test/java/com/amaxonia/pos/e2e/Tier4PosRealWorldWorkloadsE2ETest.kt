@@ -257,31 +257,18 @@ class Tier4PosRealWorldWorkloadsE2ETest {
         }
 
     // =========================================================================
-    // Scenario 5: Multi-Flavor Brand Theme and Resource Verification
+    // Scenario 5: Brand Theme and Resource Verification (single app for PA and VE)
     // =========================================================================
     @Test
-    fun `Scenario 5 - Multi-Flavor Brand Integrity and Resource Verification`() {
+    fun `Scenario 5 - Brand Integrity and Resource Verification`() {
         val basePos = findPosRoot()
 
-        // 1. Verify Amaxonia flavor files
         val amaxoniaColors = File(basePos, "app/src/amaxonia/res/values/brand_colors.xml")
         val amaxoniaStrings = File(basePos, "app/src/amaxonia/res/values/brand_strings.xml")
         assertTrue(amaxoniaColors.exists())
         assertTrue(amaxoniaStrings.exists())
         val amaxoniaStrContent = amaxoniaStrings.readText()
         assertTrue(amaxoniaStrContent.contains("Amaxonia") || amaxoniaStrContent.contains("app_name"))
-
-        // 2. Verify Banesco Venezuela flavor files
-        val banescoColors = File(basePos, "app/src/banescoVenezuela/res/values/brand_colors.xml")
-        val banescoStrings = File(basePos, "app/src/banescoVenezuela/res/values/brand_strings.xml")
-        assertTrue(banescoColors.exists())
-        assertTrue(banescoStrings.exists())
-
-        // 3. Verify ListoERP flavor files
-        val listoerpColors = File(basePos, "app/src/listoerp/res/values/brand_colors.xml")
-        val listoerpStrings = File(basePos, "app/src/listoerp/res/values/brand_strings.xml")
-        assertTrue(listoerpColors.exists())
-        assertTrue(listoerpStrings.exists())
     }
 
     // ==========================================

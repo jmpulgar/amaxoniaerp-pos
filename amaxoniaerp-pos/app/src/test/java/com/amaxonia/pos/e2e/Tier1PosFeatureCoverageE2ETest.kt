@@ -675,63 +675,33 @@ class Tier1PosFeatureCoverageE2ETest {
         }
 
     // ==========================================
-    // F09: Multi-Flavor Configuration in POS (5 tests)
+    // F09: Single app for Panamá and Venezuela (3 tests)
     // ==========================================
 
     @Test
-    fun `F09-01 Brand source directories exist for all 3 configured flavors`() {
+    fun `F09-01 Only the amaxonia brand source set exists`() {
         val basePos = findPosRoot()
-        val amaxoniaDir = File(basePos, "app/src/amaxonia")
-        val banescoDir = File(basePos, "app/src/banescoVenezuela")
-        val listoerpDir = File(basePos, "app/src/listoerp")
 
-        assertTrue("amaxonia source set must exist", amaxoniaDir.exists())
-        assertTrue("banescoVenezuela source set must exist", banescoDir.exists())
-        assertTrue("listoerp source set must exist", listoerpDir.exists())
+        assertTrue("amaxonia source set must exist", File(basePos, "app/src/amaxonia").exists())
+        assertFalse("banescoVenezuela was merged into the single app", File(basePos, "app/src/banescoVenezuela").exists())
+        assertFalse("listoerp was merged into the single app", File(basePos, "app/src/listoerp").exists())
     }
 
     @Test
-    fun `F09-02 Brand colors XML files exist for all flavors`() {
-        val basePos = findPosRoot()
-        val amaxoniaColors = File(basePos, "app/src/amaxonia/res/values/brand_colors.xml")
-        val banescoColors = File(basePos, "app/src/banescoVenezuela/res/values/brand_colors.xml")
-        val listoerpColors = File(basePos, "app/src/listoerp/res/values/brand_colors.xml")
-
-        assertTrue(amaxoniaColors.exists())
-        assertTrue(banescoColors.exists())
-        assertTrue(listoerpColors.exists())
-    }
-
-    @Test
-    fun `F09-03 Brand strings XML files exist for all flavors`() {
-        val basePos = findPosRoot()
-        val amaxoniaStrings = File(basePos, "app/src/amaxonia/res/values/brand_strings.xml")
-        val banescoStrings = File(basePos, "app/src/banescoVenezuela/res/values/brand_strings.xml")
-        val listoerpStrings = File(basePos, "app/src/listoerp/res/values/brand_strings.xml")
-
-        assertTrue(amaxoniaStrings.exists())
-        assertTrue(banescoStrings.exists())
-        assertTrue(listoerpStrings.exists())
-    }
-
-    @Test
-    fun `F09-04 Multi-flavor build script specifies correct package identifiers`() {
-        val buildFile = File(findPosRoot(), "app/build.gradle.kts")
-        val content = buildFile.readText()
+    fun `F09-02 Build script declares one package for both countries`() {
+        val content = File(findPosRoot(), "app/build.gradle.kts").readText()
 
         assertTrue(content.contains("\"com.amaxonia.pos\""))
-        assertTrue(content.contains("\"com.amaxonia.pos.banesco\""))
-        assertTrue(content.contains("\"com.amaxonia.pos.listoerp\""))
+        assertFalse(content.contains("\"com.amaxonia.pos.banesco\""))
+        assertFalse(content.contains("\"com.amaxonia.pos.listoerp\""))
     }
 
     @Test
-    fun `F09-05 Multi-flavor build script specifies default country codes PA and VE`() {
-        val buildFile = File(findPosRoot(), "app/build.gradle.kts")
-        val content = buildFile.readText()
+    fun `F09-03 Both countries stay selectable at login`() {
+        val countries = com.amaxonia.pos.domain.model.ServerCountries.AVAILABLE.map { it.code }
 
-        assertTrue(content.contains("DEFAULT_COUNTRY_CODE"))
-        assertTrue(content.contains("PA"))
-        assertTrue(content.contains("VE"))
+        assertTrue("PA" in countries)
+        assertTrue("VE" in countries)
     }
 
     // ==========================================
