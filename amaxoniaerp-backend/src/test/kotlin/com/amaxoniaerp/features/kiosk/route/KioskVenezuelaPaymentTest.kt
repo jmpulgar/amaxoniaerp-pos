@@ -251,19 +251,60 @@ class KioskVenezuelaPaymentTest {
             assertEquals(HttpStatusCode.BadRequest, client.postReview("order-2", "unknown").status)
         }
 
+    @Test
+    fun `con 3 decimales de precio 100 unidades de 0,014 se cotizan a 1,40 y se cobran a tasa`() =
+        testApplication {
+            configureTerminal()
+            transaction(database) {
+                exec("ALTER TABLE parametros_generales ADD COLUMN decimales_precio TINYINT NOT NULL DEFAULT 2")
+                exec("UPDATE parametros_generales SET decimales_precio = 3")
+                exec("UPDATE item SET precio1 = 0.014, monto_exento = TRUE WHERE id_item = 1")
+            }
+            KioskVenezuelaSeed.insertRate(database, "301.37000000")
+            val client = kioskClient(service)
+
+            assertEquals(3, client.config().decimalesPrecio)
+            val response = client.get("/api/v1/kiosk/catalog") { kioskHeaders(token) }
+            val catalog = json.decodeFromString<KioskCatalogResponse>(response.bodyAsText())
+            assertEquals("0.014", catalog.items.single().price)
+
+            val quote = client.quote("order-1", qty = 100)
+            assertEquals("0.014", quote.lines.single().unitPrice)
+            assertEquals("1.40", quote.total)
+            assertEquals("421.92", quote.charge?.amount)
+
+            assertEquals(HttpStatusCode.OK, client.pay("order-1", quote.total).status)
+            val line = assertNotNull(sale).items.single()
+            assertEquals(0.014, line.itemPrecioSinIva)
+            assertEquals(1.40, line.itemTotalSinIva)
+        }
+
+    @Test
+    fun `con 2 decimales la configuracion no agrega campos`() =
+        testApplication {
+            val body = kioskClient(service).get("/api/v1/kiosk/config") { kioskHeaders(token) }.bodyAsText()
+            assertTrue("decimalesPrecio" !in body)
+        }
+
     private suspend fun HttpClient.config(): KioskConfigResponse =
         json.decodeFromString(get("/api/v1/kiosk/config") { kioskHeaders(token) }.bodyAsText())
 
-    private suspend fun HttpClient.postQuote(orderId: String): HttpResponse =
+    private suspend fun HttpClient.postQuote(
+        orderId: String,
+        qty: Int = 1,
+    ): HttpResponse =
         post("/api/v1/kiosk/orders/quote") {
             kioskHeaders(token)
             header("Idempotency-Key", orderId)
             contentType(ContentType.Application.Json)
-            setBody(KioskQuoteRequest(diningMode = "COMER_AQUI", lines = listOf(KioskQuoteLineRequest(itemId = 1, qty = 1))))
+            setBody(KioskQuoteRequest(diningMode = "COMER_AQUI", lines = listOf(KioskQuoteLineRequest(itemId = 1, qty = qty))))
         }
 
-    private suspend fun HttpClient.quote(orderId: String): KioskQuoteResponse =
-        postQuote(orderId).let {
+    private suspend fun HttpClient.quote(
+        orderId: String,
+        qty: Int = 1,
+    ): KioskQuoteResponse =
+        postQuote(orderId, qty).let {
             assertEquals(HttpStatusCode.OK, it.status, it.bodyAsText())
             json.decodeFromString(it.bodyAsText())
         }

@@ -1,5 +1,6 @@
 package com.amaxoniaerp.features.facturas.data
 
+import com.amaxoniaerp.features.companies.data.PriceDecimals
 import com.amaxoniaerp.features.facturas.domain.FacturaPrintPayloadResponse
 import java.math.BigDecimal
 import java.math.RoundingMode
@@ -125,7 +126,7 @@ internal fun printProductos(facturaId: String): List<com.amaxoniaerp.features.fa
             nombre = row.string("_item_descripcion"),
             cantidad = row.decimal("_item_cantidad_total").toMoneyString(trimZeros = true),
             unidad = row.stringOrNull("_item_unidad_empaque"),
-            precioUnitario = row.decimal("_item_preciosiniva").toMoneyString(),
+            precioUnitario = row.decimal("_item_preciosiniva").toMoneyString(decimals = PriceDecimals.current()),
             descuento = row.decimal("_item_montodescuento").toMoneyString(),
             impuesto = impuesto.toMoneyString(),
             total = row.decimal("_item_totalconiva").toMoneyString(),

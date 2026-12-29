@@ -1,5 +1,6 @@
 package com.amaxoniaerp.features.sales.data
 
+import com.amaxoniaerp.features.companies.data.unitPrice
 import org.jetbrains.exposed.sql.Table
 import org.jetbrains.exposed.sql.javatime.date
 import org.jetbrains.exposed.sql.javatime.datetime
@@ -118,7 +119,7 @@ object SalesFacturaDetalleTable : Table("factura_detalle") {
     val itemAlmacen = integer("_item_almacen")
     val itemDescripcion = varchar("_item_descripcion", S.VARCHAR_LENGTH_500)
     val itemCantidad = decimal("_item_cantidad", S.DECIMAL_PRECISION_32, S.DECIMAL_SCALE_3)
-    val itemPrecioSinIva = decimal("_item_preciosiniva", S.DECIMAL_PRECISION_20, 2)
+    val itemPrecioSinIva = unitPrice("_item_preciosiniva")
     val itemDescuento = decimal("_item_descuento", S.DECIMAL_PRECISION_10, 2)
     val itemMontoDescuento = decimal("_item_montodescuento", S.DECIMAL_PRECISION_20, 2)
     val itemPiva = decimal("_item_piva", S.DECIMAL_PRECISION_10, 2)
@@ -337,13 +338,13 @@ abstract class BaseSalesKardexDetalleTable(
     val idItem = integer("id_item")
     val cantidad = float("cantidad")
     val cantidadDistribuida = integer("cantidad_distribuida")
-    val precio = decimal("precio", S.DECIMAL_PRECISION_9, 2)
+    val precio = unitPrice("precio")
     val cantidadMuestra = integer("cantidad_muestra")
     val unidadBulto = varchar("unidad_bulto", S.VARCHAR_LENGTH_80)
     val cantidadBulto = decimal("cantidad_bulto", S.DECIMAL_PRECISION_10, 2)
     val unidadEmpaque = varchar("unidad_empaque", S.VARCHAR_LENGTH_15)
     val cantidadTotal = decimal("cantidad_total", S.DECIMAL_PRECISION_32, 2)
-    val costo = decimal("costo", S.DECIMAL_PRECISION_10, 2)
+    val costo = unitPrice("costo")
 
     override val primaryKey = PrimaryKey(idTransaccionDetalle)
 }

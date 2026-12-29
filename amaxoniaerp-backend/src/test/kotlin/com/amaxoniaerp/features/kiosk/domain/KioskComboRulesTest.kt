@@ -99,4 +99,12 @@ class KioskComboRulesTest {
         assertEquals("Incluye: PAPAS", KioskComboRules.describeItem(null, groups))
         assertNull(KioskComboRules.describeItem(null, groups.drop(1)))
     }
+
+    @Test
+    fun `with 3 price decimals extras are not clipped to cents`() {
+        val extra = KioskComboRules.resolveExtraConIva(BigDecimal("0.01400"), true, null, priceDecimals = 3)
+        assertEquals(BigDecimal("0.014"), extra)
+        assertEquals(BigDecimal("0.0140"), KioskComboRules.extraSinIva(extra, BigDecimal.ZERO))
+        assertEquals(5, KioskComboRules.extraSinIva(BigDecimal("0.01425"), BigDecimal("7")).scale())
+    }
 }

@@ -71,6 +71,8 @@ data class KioskConfigResponse(
     val manualCardPayment: Boolean? = null,
     /** true = cada venta se imprime además en la máquina fiscal de la caja (Flow › Caja › Impresora fiscal). */
     val fiscalPrinter: Boolean = false,
+    /** Decimales del precio unitario (2..5); los importes van siempre a 2. Con 2 no se envía. */
+    val decimalesPrecio: Int = 2,
 )
 
 /** Una forma de pago con tarjeta: `id` = `caja_forma_pago.id_forma_pago`; `image` = data URI del ERP. */
@@ -359,6 +361,7 @@ data class KioskSalePrerequisites(
     val itemDetails: Map<Int, KioskItemTaxInfo>,
     val dispatchDestination: String,
     val kitchenPrinterIp: String?,
+    val decimalesPrecio: Int = 2,
 )
 
 data class KioskItemTaxInfo(

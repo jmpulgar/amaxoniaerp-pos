@@ -138,7 +138,7 @@ private fun insertKardexDetalle(
         it[kardexDetalleTable.idItem] = item.idItem
         it[kardexDetalleTable.cantidad] = item.itemCantidadTotal.toFloat()
         it[kardexDetalleTable.cantidadDistribuida] = 0
-        it[kardexDetalleTable.precio] = ctx.monetaryContext.toBase(item.itemPrecioSinIva)
+        it[kardexDetalleTable.precio] = ctx.monetaryContext.toBasePrice(item.itemPrecioSinIva)
         it[kardexDetalleTable.cantidadMuestra] = 0
         it[kardexDetalleTable.unidadBulto] = "UNIDAD"
         it[kardexDetalleTable.cantidadBulto] = BigDecimal.ONE.setScale(2)

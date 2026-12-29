@@ -2,6 +2,7 @@ package com.amaxoniaerp.features.kiosk.data
 
 import com.amaxoniaerp.core.database.dbQuery
 import com.amaxoniaerp.features.companies.data.ParametrosGeneralesTableFactory
+import com.amaxoniaerp.features.companies.data.PriceDecimals
 import com.amaxoniaerp.features.items.data.DepartamentoTable
 import com.amaxoniaerp.features.items.data.ItemsTableFactory
 import com.amaxoniaerp.features.items.data.ItemsTablePA
@@ -197,7 +198,9 @@ class KioskCatalogRepository(
                         name = option.name,
                         extraPrice =
                             formatDecimal(
-                                KioskComboRules.extraSinIva(option.extraConIva, taxRate).setScale(2, RoundingMode.HALF_UP),
+                                KioskComboRules
+                                    .extraSinIva(option.extraConIva, taxRate)
+                                    .setScale(PriceDecimals.current(), RoundingMode.HALF_UP),
                             ),
                         soldOut = option.soldOut,
                         isDefault = option.isDefault,

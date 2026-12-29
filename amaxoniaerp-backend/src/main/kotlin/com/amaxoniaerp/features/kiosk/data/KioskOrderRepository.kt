@@ -6,6 +6,7 @@ import com.amaxoniaerp.features.caja.data.CajaTableFactory
 import com.amaxoniaerp.features.caja.data.SucursalTable
 import com.amaxoniaerp.features.clients.data.ClientsTable
 import com.amaxoniaerp.features.companies.data.ParametrosGeneralesTableFactory
+import com.amaxoniaerp.features.companies.data.PriceDecimals
 import com.amaxoniaerp.features.items.data.BaseItemsTable
 import com.amaxoniaerp.features.items.data.ItemsTableFactory
 import com.amaxoniaerp.features.kiosk.domain.FINAL_CONSUMER_CODE
@@ -70,6 +71,7 @@ class KioskOrderRepository(
 
         val itemsTable = ItemsTableFactory.getTableForCountry(countryCode)
         val defaultTax = loadDefaultTax(countryCode)
+        val priceDecimals = PriceDecimals.current()
 
         val itemRows =
             KioskOrderItemTable
@@ -130,7 +132,7 @@ class KioskOrderRepository(
                             extraPrice =
                                 mRow[KioskOrderItemModifierTable.precioAdicional]
                                     .setScale(
-                                        2,
+                                        priceDecimals,
                                         RoundingMode.HALF_UP,
                                     ).toPlainString(),
                         )
@@ -141,7 +143,7 @@ class KioskOrderRepository(
                     itemId = itemId,
                     name = name,
                     qty = qty,
-                    unitPrice = unitPrice.setScale(2, RoundingMode.HALF_UP).toPlainString(),
+                    unitPrice = unitPrice.setScale(priceDecimals, RoundingMode.HALF_UP).toPlainString(),
                     subtotal = lineSubtotal.toPlainString(),
                     tax = lineTax.toPlainString(),
                     total = lineTotal.toPlainString(),
@@ -252,7 +254,7 @@ class KioskOrderRepository(
                 diningMode = diningMode,
                 tableTent = tableTent,
                 customerId = customerId,
-                lines = calculatedLines.map { it.toResponse() },
+                lines = calculatedLines.map { it.toResponse(PriceDecimals.current()) },
                 charge = charge?.toDto(),
             )
         }
@@ -349,8 +351,9 @@ class KioskOrderRepository(
         val selected = KioskComboRules.validateSelection(itemName, groups, lineReq.modifiers)
 
         // Precio sin impuesto = precio1 + extras convertidos a base sin impuesto (regla del POS PHP).
-        val basePrice = itemRow[itemsTable.precio1].setScale(2, RoundingMode.HALF_UP)
-        val unitPrice = basePrice + KioskComboRules.lineExtraSinIva(selected, taxRate)
+        val basePrice = itemRow[itemsTable.precio1].setScale(PriceDecimals.current(), RoundingMode.HALF_UP)
+        // Mismo unitario que se guarda: la venta recalcula el importe desde kiosco_pedido_item.
+        val unitPrice = (basePrice + KioskComboRules.lineExtraSinIva(selected, taxRate)).setScale(STORAGE_SCALE, RoundingMode.HALF_UP)
         val qtyBd = BigDecimal.valueOf(lineReq.qty.toLong())
         val lineSubtotal = (unitPrice * qtyBd).setScale(2, RoundingMode.HALF_UP)
         val lineTax = (lineSubtotal * taxRate).divide(BigDecimal("100"), 2, RoundingMode.HALF_UP)
@@ -673,6 +676,7 @@ class KioskOrderRepository(
                 branchAddress = companyAddress,
                 companyRif = companyRif,
                 defaultTaxRate = defaultTaxRate,
+                decimalesPrecio = PriceDecimals.current(),
                 cajaCode = codigoCaja,
                 customerName = customerName,
                 customerRif = customerRif,
@@ -737,13 +741,13 @@ private data class CalculatedLine(
     val modifiers: List<CalculatedModifier>,
 )
 
-private fun CalculatedLine.toResponse(): KioskQuoteLineResponse =
+private fun CalculatedLine.toResponse(priceDecimals: Int): KioskQuoteLineResponse =
     KioskQuoteLineResponse(
         line = line,
         itemId = itemId,
         name = name,
         qty = qty,
-        unitPrice = unitPrice.setScale(2, RoundingMode.HALF_UP).toPlainString(),
+        unitPrice = unitPrice.setScale(priceDecimals, RoundingMode.HALF_UP).toPlainString(),
         subtotal = subtotal.toPlainString(),
         tax = tax.toPlainString(),
         total = total.toPlainString(),
@@ -753,7 +757,7 @@ private fun CalculatedLine.toResponse(): KioskQuoteLineResponse =
                 KioskQuoteLineModifierResponse(
                     id = m.id,
                     name = m.nombre,
-                    extraPrice = m.precioAdicional.setScale(2, RoundingMode.HALF_UP).toPlainString(),
+                    extraPrice = m.precioAdicional.setScale(priceDecimals, RoundingMode.HALF_UP).toPlainString(),
                 )
             },
     )

@@ -1,5 +1,6 @@
 package com.amaxoniaerp.features.kiosk.data
 
+import com.amaxoniaerp.features.companies.data.unitPrice
 import org.jetbrains.exposed.sql.Table
 import java.math.BigDecimal
 import com.amaxoniaerp.core.database.SchemaDimensions as S
@@ -41,7 +42,7 @@ object ComboGroupItemTable : Table("grupo_items") {
     val idGrupo = integer("id_grupo")
     val idItem = integer("id_item").nullable()
     val nombre = varchar("nombre", S.VARCHAR_LENGTH_150).nullable()
-    val precio = decimal("precio", 12, 2).nullable()
+    val precio = unitPrice("precio").nullable()
     val cantidad = decimal("cantidad", 12, 2).default(BigDecimal.ONE)
     val porDefecto = integer("por_defecto").default(0)
     val orden = integer("orden").default(0)

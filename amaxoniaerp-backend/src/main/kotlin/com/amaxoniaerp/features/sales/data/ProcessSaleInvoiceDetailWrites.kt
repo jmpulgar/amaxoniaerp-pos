@@ -40,7 +40,7 @@ internal fun insertFacturaDetalle(ctx: SaleWriteContext): List<String> {
         val itemTaxRate = item.itemPIva
         val itemTotalSinIvaBase = ctx.monetaryContext.toBase(item.itemTotalSinIva)
         val itemTotalConIvaBase = ctx.monetaryContext.toBase(item.itemTotalConIva)
-        val itemPriceSinIvaBase = ctx.monetaryContext.toBase(item.itemPrecioSinIva)
+        val itemPriceSinIvaBase = ctx.monetaryContext.toBasePrice(item.itemPrecioSinIva)
 
         val detalleId = UUID.randomUUID().toString()
         detalleIds.add(detalleId)

@@ -1,5 +1,6 @@
 package com.amaxoniaerp.features.electronicinvoice.pac.thefactory
 
+import com.amaxoniaerp.features.companies.data.PriceDecimals
 import com.amaxoniaerp.features.electronicinvoice.domain.FEFormaPagoData
 import java.math.BigDecimal
 import java.math.RoundingMode
@@ -172,4 +173,19 @@ internal fun Double.formatDecimals(scale: Int): String =
 internal fun FEFormaPagoData.isCashPayment(): Boolean {
     val siglas = siglas?.uppercase()?.trim()
     return esCash || siglas in setOf("EF", "CASH", "EFECTIVO") || formaPagoFact == "02"
+}
+
+/**
+ * Unitario para la DGI: 2 decimales siempre que cantidad × precio llegue al mismo importe; si no,
+ * hasta [PriceDecimals.MAX] (misma regla que `FlowDecimalesPrecio::paraLinea` del administrativo).
+ */
+internal fun formatPrecioUnitario(
+    cantidad: BigDecimal,
+    precio: BigDecimal,
+): String {
+    val withCents = precio.setScale(2, RoundingMode.HALF_UP)
+    val amountWithCents = (cantidad * withCents).setScale(2, RoundingMode.HALF_UP)
+    val amount = (cantidad * precio).setScale(2, RoundingMode.HALF_UP)
+    val price = if (amountWithCents == amount) withCents else precio.setScale(PriceDecimals.MAX, RoundingMode.HALF_UP)
+    return price.toPlainString()
 }

@@ -5,6 +5,7 @@ import com.amaxoniaerp.features.caja.domain.CurrencyConfig
 import com.amaxoniaerp.features.caja.domain.SellerSummary
 import com.amaxoniaerp.features.companies.data.ParametrosGeneralesTableFactory
 import com.amaxoniaerp.features.companies.data.ParametrosGeneralesTableVE
+import com.amaxoniaerp.features.companies.data.PriceDecimals
 import com.amaxoniaerp.features.companies.data.TasasCambioTableFactory
 import com.amaxoniaerp.features.companies.data.TasasCambioTableVE
 import org.jetbrains.exposed.sql.ResultRow
@@ -28,6 +29,7 @@ internal class CajaCatalogParams(
     val defaultTaxRate: Double,
     val defaultFormaPagoId: Int?,
     val currency: CurrencyConfig,
+    val decimalesPrecio: Int,
 )
 
 internal fun loadCajaCatalogParams(countryCode: String): CajaCatalogParams {
@@ -52,7 +54,7 @@ internal fun loadCajaCatalogParams(countryCode: String): CajaCatalogParams {
 
     val currency = loadCurrencyConfig(countryCode, parametrosTable, parametrosRow)
 
-    return CajaCatalogParams(globalDefaultWarehouse, defaultTaxRate, defaultFormaPagoId, currency)
+    return CajaCatalogParams(globalDefaultWarehouse, defaultTaxRate, defaultFormaPagoId, currency, PriceDecimals.current())
 }
 
 private fun selectParametrosRow(parametrosTable: com.amaxoniaerp.features.companies.data.BaseParametrosGeneralesTable): ResultRow? {
@@ -403,6 +405,7 @@ private fun buildCajaFromRow(
         serieSucursal = row[SucursalTable.serie],
         defaultTaxRate = params.defaultTaxRate,
         defaultFormaPagoId = params.defaultFormaPagoId,
+        decimalesPrecio = params.decimalesPrecio,
         currency = params.currency,
         serieCaja = row[CajaTable.serieCaja],
         sucursalNombre = nombreSucursal,

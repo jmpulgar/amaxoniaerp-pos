@@ -1,6 +1,7 @@
 package com.amaxoniaerp.features.kiosk.data
 
 import com.amaxoniaerp.core.database.dbQuery
+import com.amaxoniaerp.features.companies.data.PriceDecimals
 import com.amaxoniaerp.features.kiosk.domain.FINAL_CONSUMER_CODE
 import com.amaxoniaerp.features.kiosk.domain.KioskConfigResponse
 import com.amaxoniaerp.features.kiosk.domain.KioskCurrency
@@ -28,7 +29,7 @@ class KioskConfigRepository(
         check(settings.paisId != PAIS_ID_VENEZUELA || countryCode.equals("VE", ignoreCase = true)) {
             "Esta empresa es de Venezuela. Cierre sesión y entre de nuevo eligiendo Venezuela como país."
         }
-        val currencyConfig = dbQuery(database) { KioskCurrencyReader.read(countryCode) }.toConfig()
+        val (currency, priceDecimals) = dbQuery(database) { KioskCurrencyReader.read(countryCode) to PriceDecimals.current() }
         val normalizedCountry = countryCode.uppercase()
 
         return KioskConfigResponse(
@@ -39,9 +40,10 @@ class KioskConfigRepository(
             diningModes = settings.diningModes,
             dispatch = settings.dispatch,
             defaultCustomerId = settings.defaultCodClienteFactura ?: FINAL_CONSUMER_CODE,
-            currency = currencyConfig,
+            currency = currency.toConfig(),
             country = normalizedCountry,
             paymentMethods = listOf(KioskPaymentMethod.CARD),
+            decimalesPrecio = priceDecimals,
         )
     }
 

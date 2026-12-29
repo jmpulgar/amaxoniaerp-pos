@@ -49,8 +49,8 @@ data class KioskSelectedComboOption(
     val group: KioskComboGroup,
     val veces: Int,
 ) {
-    /** Extra con impuesto de la opción por las veces elegida (2 decimales, como el POS PHP). */
-    val extraConIva: BigDecimal get() = (option.extraConIva * BigDecimal(veces)).setScale(2, RoundingMode.HALF_UP)
+    /** Extra con impuesto de la opción por las veces elegida, con los decimales de precio de la opción. */
+    val extraConIva: BigDecimal get() = option.extraConIva * BigDecimal(veces)
 
     /** Nombre para comprobantes: "2 x PAPAS" cuando se eligió más de una vez. */
     val displayName: String get() = if (veces > 1) "$veces x ${option.name}" else option.name
@@ -62,8 +62,8 @@ data class KioskSelectedComboOption(
  *
  * - Extra por opción: `grupo_items.precio`; si es NULL (datos viejos), el `coniva1` del producto
  *   enlazado cuando `grupos.adiciona = 1`, si no 0. Es un precio CON impuesto.
- * - Extra de la línea con impuesto = Σ(precio × veces) redondeado a 2 decimales; sin impuesto =
- *   extra / (1 + iva/100) redondeado a 4 decimales (exento o iva 0 → el mismo valor).
+ * - Extra de la línea con impuesto = Σ(precio × veces) con los decimales de precio de la empresa; sin impuesto =
+ *   extra / (1 + iva/100) redondeado a 4 decimales, o a los de la empresa si son más (exento o iva 0 → el mismo valor).
  * - Precio unitario sin impuesto de la línea = `precio1` del producto + extra sin impuesto.
  */
 object KioskComboRules {
@@ -78,21 +78,23 @@ object KioskComboRules {
         precio: BigDecimal?,
         grupoAdiciona: Boolean,
         linkedItemConIva: BigDecimal?,
+        priceDecimals: Int = 2,
     ): BigDecimal {
         val raw =
             precio
                 ?: if (grupoAdiciona && linkedItemConIva != null) linkedItemConIva else BigDecimal.ZERO
-        return raw.setScale(2, RoundingMode.HALF_UP)
+        return raw.setScale(priceDecimals, RoundingMode.HALF_UP)
     }
 
-    /** Convierte un extra con impuesto a su base sin impuesto (4 decimales). */
+    /** Convierte un extra con impuesto a su base sin impuesto (4 decimales, o los del extra si trae más). */
     fun extraSinIva(
         extraConIva: BigDecimal,
         taxRate: BigDecimal,
     ): BigDecimal {
-        if (taxRate.signum() <= 0) return extraConIva.setScale(EXTRA_SIN_IVA_SCALE, RoundingMode.HALF_UP)
+        val scale = maxOf(EXTRA_SIN_IVA_SCALE, extraConIva.scale())
+        if (taxRate.signum() <= 0) return extraConIva.setScale(scale, RoundingMode.HALF_UP)
         val divisor = BigDecimal.ONE + taxRate.divide(HUNDRED, 10, RoundingMode.HALF_UP)
-        return extraConIva.divide(divisor, EXTRA_SIN_IVA_SCALE, RoundingMode.HALF_UP)
+        return extraConIva.divide(divisor, scale, RoundingMode.HALF_UP)
     }
 
     /** Extra sin impuesto por unidad de la línea según la regla PHP (suma con impuesto, luego base). */
@@ -100,7 +102,7 @@ object KioskComboRules {
         selected: List<KioskSelectedComboOption>,
         taxRate: BigDecimal,
     ): BigDecimal {
-        val extraConIva = selected.fold(BigDecimal.ZERO) { acc, s -> acc + s.extraConIva }.setScale(2, RoundingMode.HALF_UP)
+        val extraConIva = selected.fold(BigDecimal.ZERO) { acc, s -> acc + s.extraConIva }
         return extraSinIva(extraConIva, taxRate)
     }
 

@@ -99,6 +99,29 @@ class VenezuelaHkaPayloadBuilderTest {
         }
     }
 
+    @Test
+    fun `unitario con mas de 2 decimales reproduce el importe facturado y con 2 no cambia`() {
+        val gramos =
+            detalle {
+                cantidad = "33.00"
+                precioSinIva = "4.219"
+                totalSinIva = "138.63"
+                totalConIva = "138.63"
+                piva = "0.00"
+            }
+        assertEquals("4.20091", buildItemVE(gramos).precioUnitario)
+
+        val normal =
+            detalle {
+                cantidad = "33.00"
+                precioSinIva = "4.22"
+                totalSinIva = "138.63"
+                totalConIva = "138.63"
+                piva = "0.00"
+            }
+        assertEquals("4.22", buildItemVE(normal).precioUnitario)
+    }
+
     // ─── 17. Producto exento ────────────────────────────────────────────────
 
     @Test

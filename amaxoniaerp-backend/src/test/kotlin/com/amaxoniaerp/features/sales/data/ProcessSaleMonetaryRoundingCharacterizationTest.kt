@@ -75,4 +75,24 @@ class ProcessSaleMonetaryRoundingCharacterizationTest {
         // Sin normalización previa el producto daría otra escala: se fija el orden actual.
         assertEquals(BigDecimal("365.37"), multiMonedaVes.toBase(BigDecimal("10.01")))
     }
+
+    @Test
+    fun `con 2 decimales de precio el unitario se guarda igual que un importe`() {
+        listOf(0.01, 2.30, 10.005, 1234567.891).forEach { price ->
+            assertEquals(sinMultiMoneda.toBase(price), sinMultiMoneda.toBasePrice(price))
+            assertEquals(multiMonedaVes.toBase(price), multiMonedaVes.toBasePrice(price))
+        }
+    }
+
+    @Test
+    fun `con 3 decimales el unitario conserva su escala y el importe va a 2`() {
+        val dolares = sinMultiMoneda.copy(decimalesPrecio = 3)
+        assertEquals(BigDecimal("0.014"), dolares.toBasePrice(0.014))
+        assertEquals(BigDecimal("1.40"), dolares.toBase(1.40))
+
+        // 100 g x 0.014 USD = 1.40 USD; x 301.37 = 421.92 Bs.
+        val bolivares = multiMonedaVes.copy(decimalesPrecio = 3, tasa = BigDecimal("301.37000000"))
+        assertEquals(BigDecimal("4.219"), bolivares.toBasePrice(0.014))
+        assertEquals(BigDecimal("421.92"), bolivares.toBase(1.40))
+    }
 }

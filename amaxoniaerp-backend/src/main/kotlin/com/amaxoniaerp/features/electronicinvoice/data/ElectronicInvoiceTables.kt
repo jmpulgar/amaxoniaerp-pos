@@ -1,5 +1,6 @@
 package com.amaxoniaerp.features.electronicinvoice.data
 
+import com.amaxoniaerp.features.companies.data.unitPrice
 import org.jetbrains.exposed.sql.Table
 import com.amaxoniaerp.core.database.SchemaDimensions as S
 
@@ -155,7 +156,7 @@ object FEFacturaDetalleReadTable : Table("factura_detalle") {
     val idFamilia = integer("id_familia").nullable()
     val itemCantidad = decimal("_item_cantidad", S.DECIMAL_PRECISION_32, S.DECIMAL_SCALE_3)
     val itemCantidadTotal = decimal("_item_cantidad_total", S.DECIMAL_PRECISION_32, 0)
-    val itemPrecioSinIva = decimal("_item_preciosiniva", S.DECIMAL_PRECISION_20, 2)
+    val itemPrecioSinIva = unitPrice("_item_preciosiniva")
     val itemMontoDescuento = decimal("_item_montodescuento", S.DECIMAL_PRECISION_20, 2)
     val itemPiva = decimal("_item_piva", S.DECIMAL_PRECISION_10, 2)
     val itemTotalSinIva = decimal("_item_totalsiniva", S.DECIMAL_PRECISION_20, 2)

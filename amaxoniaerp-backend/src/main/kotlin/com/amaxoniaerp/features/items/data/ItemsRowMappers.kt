@@ -1,5 +1,6 @@
 package com.amaxoniaerp.features.items.data
 
+import com.amaxoniaerp.features.companies.data.PriceDecimals
 import com.amaxoniaerp.features.items.domain.ItemStockByWarehouse
 import com.amaxoniaerp.features.items.domain.PriceLevel
 import com.amaxoniaerp.features.items.domain.Product
@@ -10,6 +11,7 @@ import org.jetbrains.exposed.sql.ResultRow
 import org.jetbrains.exposed.sql.transactions.TransactionManager
 import java.math.BigDecimal
 import kotlin.math.abs
+import kotlin.math.pow
 
 private const val PERCENT_BASE = 100.0
 
@@ -261,8 +263,10 @@ private fun isExemptRow(
 /** Tasas legales por país (en orden de preferencia ante empates de redondeo). */
 private val LEGAL_TAX_RATES_PA = listOf(7.0, 10.0, 15.0)
 private val LEGAL_TAX_RATES_VE = listOf(16.0, 8.0, 31.0)
-private const val CENTS = 100.0
-private const val PRICE_MATCH_TOLERANCE = 0.011
+
+/** Margen al comparar `coniva` con el calculado, en unidades del último decimal del precio. */
+private const val PRICE_MATCH_TOLERANCE_UNITS = 1.1
+private const val DECIMAL_BASE = 10.0
 
 /**
  * Tasa que se envía al POS. Si `iva` está en 0 pero los precios traen impuesto (artículo no exento
@@ -286,24 +290,27 @@ private fun effectiveTaxRate(
             row[table.precio4].toDouble() to row[table.coniva4].toDouble(),
             row[table.precio5].toDouble() to row[table.coniva5].toDouble(),
         ).filter { (price, withTax) -> price > 0.0 && withTax > price }
-    return inferLegalTaxRate(levels, countryCode) ?: storedTaxRate
+    return inferLegalTaxRate(levels, countryCode, PriceDecimals.current()) ?: storedTaxRate
 }
 
 /** Tasa legal coherente con todos los niveles; si ninguna cuadra exacto, la más cercana a la derivada. */
 internal fun inferLegalTaxRate(
     levels: List<Pair<Double, Double>>,
     countryCode: String,
+    priceDecimals: Int = PriceDecimals.DEFAULT,
 ): Double? {
     if (levels.isEmpty()) return null
+    val unitsPerPrice = DECIMAL_BASE.pow(priceDecimals)
+    val tolerance = PRICE_MATCH_TOLERANCE_UNITS / unitsPerPrice
     val candidates = if (countryCode.equals("VE", ignoreCase = true)) LEGAL_TAX_RATES_VE else LEGAL_TAX_RATES_PA
     val exact =
         candidates.firstOrNull { rate ->
             levels.all { (price, withTax) ->
-                abs(Math.round(price * (1.0 + rate / PERCENT_BASE) * CENTS) / CENTS - withTax) <= PRICE_MATCH_TOLERANCE
+                abs(Math.round(price * (1.0 + rate / PERCENT_BASE) * unitsPerPrice) / unitsPerPrice - withTax) <= tolerance
             }
         }
     if (exact != null) return exact
-    // El nivel de mayor precio es el que menos sufre el redondeo a centavos.
+    // El nivel de mayor precio es el que menos sufre el redondeo del precio.
     val (price, withTax) = levels.maxBy { it.first }
     val derived = (withTax - price) / price * PERCENT_BASE
     return candidates.minBy { abs(it - derived) }

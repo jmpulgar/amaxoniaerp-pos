@@ -180,7 +180,7 @@ class TheFactoryHkaPayloadBuilder(
                 codigo = det.codigo,
                 unidadMedida = det.unidadMedida?.takeIf { it.isNotBlank() } ?: "und",
                 cantidad = det.cantidad.formatDecimals(QUANTITY_SCALE),
-                precioUnitario = det.precioSinIva.formatDecimals(2),
+                precioUnitario = formatPrecioUnitario(det.cantidad.toBigDecimal(), det.precioSinIva.toBigDecimal()),
                 precioUnitarioDescuento = precioUnitarioDescuento,
                 precioItem = precioItem,
                 valorTotal = det.totalConIva.formatDecimals(2),

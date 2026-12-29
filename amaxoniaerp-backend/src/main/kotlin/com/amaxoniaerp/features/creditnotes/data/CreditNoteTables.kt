@@ -1,5 +1,6 @@
 package com.amaxoniaerp.features.creditnotes.data
 
+import com.amaxoniaerp.features.companies.data.unitPrice
 import org.jetbrains.exposed.sql.Table
 import org.jetbrains.exposed.sql.javatime.date
 import org.jetbrains.exposed.sql.javatime.datetime
@@ -104,7 +105,7 @@ object CreditNoteDetailTable : Table("factura_devolucion_detalle") {
     val idItem = integer("id_item")
     val itemAlmacen = integer("_item_almacen")
     val itemCantidad = decimal("_item_cantidad", S.DECIMAL_PRECISION_32, S.DECIMAL_SCALE_3)
-    val itemPrecioSinIva = decimal("_item_preciosiniva", S.DECIMAL_PRECISION_20, 2)
+    val itemPrecioSinIva = unitPrice("_item_preciosiniva")
     val itemDescuento = decimal("_item_descuento", S.DECIMAL_PRECISION_10, 2)
     val itemMontoDescuento = decimal("_item_montodescuento", S.DECIMAL_PRECISION_20, 2)
     val itemPIva = decimal("_item_piva", S.DECIMAL_PRECISION_10, 2)
@@ -161,7 +162,7 @@ object CreditNoteFacturaDetalleTable : Table("factura_detalle") {
     val itemAlmacen = integer("_item_almacen")
     val itemDescripcion = varchar("_item_descripcion", S.VARCHAR_LENGTH_500)
     val itemCantidad = decimal("_item_cantidad", S.DECIMAL_PRECISION_32, S.DECIMAL_SCALE_3)
-    val itemPrecioSinIva = decimal("_item_preciosiniva", S.DECIMAL_PRECISION_20, 2)
+    val itemPrecioSinIva = unitPrice("_item_preciosiniva")
     val itemDescuento = decimal("_item_descuento", S.DECIMAL_PRECISION_10, 2)
     val itemMontoDescuento = decimal("_item_montodescuento", S.DECIMAL_PRECISION_20, 2)
     val itemPIva = decimal("_item_piva", S.DECIMAL_PRECISION_10, 2)

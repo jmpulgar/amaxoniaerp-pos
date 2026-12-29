@@ -1,5 +1,6 @@
 package com.amaxoniaerp.features.mesas.data
 
+import com.amaxoniaerp.features.companies.data.PriceDecimals
 import com.amaxoniaerp.features.mesas.domain.CuentaMesaResponse
 import com.amaxoniaerp.features.mesas.domain.EstadoCuentaIdempotencia
 import com.amaxoniaerp.features.mesas.domain.EstadoCuentaMesa
@@ -74,13 +75,14 @@ private fun validarCoincidenciaVenta(
         throw InvalidSaleRequestException("El total de la venta no coincide con la cuenta de mesa")
     }
 
+    val decimalesPrecio = PriceDecimals.current()
     val esperado =
         cuenta.detalle
-            .groupBy { Triple(it.productoId, it.itemAlmacen, dinero(it.itemPrecioSinIva)) }
+            .groupBy { Triple(it.productoId, it.itemAlmacen, precioUnitario(it.itemPrecioSinIva, decimalesPrecio)) }
             .mapValues { (_, lineas) -> cantidad(lineas.sumOf { it.cantidad }) }
     val recibido =
         request.items
-            .groupBy { Triple(it.idItem, it.itemAlmacen, dinero(it.itemPrecioSinIva)) }
+            .groupBy { Triple(it.idItem, it.itemAlmacen, precioUnitario(it.itemPrecioSinIva, decimalesPrecio)) }
             .mapValues { (_, lineas) -> cantidad(lineas.sumOf { it.itemCantidadTotal }) }
     if (esperado != recibido) {
         throw InvalidSaleRequestException(

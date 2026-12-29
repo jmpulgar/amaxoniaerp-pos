@@ -1,5 +1,6 @@
 package com.amaxoniaerp.features.kiosk.data
 
+import com.amaxoniaerp.features.companies.data.PriceDecimals
 import com.amaxoniaerp.features.items.data.BaseItemsTable
 import com.amaxoniaerp.features.kiosk.domain.KioskComboGroup
 import com.amaxoniaerp.features.kiosk.domain.KioskComboOption
@@ -123,6 +124,7 @@ class KioskComboRepository(
                                 precio = row[ComboGroupItemTable.precio],
                                 grupoAdiciona = adicionaByGroup[groupId] == true,
                                 linkedItemConIva = linked?.conIva,
+                                priceDecimals = PriceDecimals.current(),
                             ),
                         isDefault = row[ComboGroupItemTable.porDefecto] == 1,
                         orden = row[ComboGroupItemTable.orden],

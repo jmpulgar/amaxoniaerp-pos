@@ -1,5 +1,6 @@
 package com.amaxoniaerp.features.mesas.data
 
+import com.amaxoniaerp.features.companies.data.unitPrice
 import org.jetbrains.exposed.sql.Table
 import org.jetbrains.exposed.sql.javatime.datetime
 import com.amaxoniaerp.core.database.SchemaDimensions as S
@@ -36,7 +37,7 @@ object PedidoMesaTable : Table("pedido_mesa") {
     val itemCodigo = varchar("item_codigo", S.VARCHAR_LENGTH_80).default("")
     val itemDescripcion = varchar("item_descripcion", S.VARCHAR_LENGTH_500)
     val itemCantidad = decimal("item_cantidad", S.DECIMAL_PRECISION_32, S.DECIMAL_SCALE_3)
-    val itemPrecioSinIva = decimal("item_preciosiniva", S.DECIMAL_PRECISION_20, 2)
+    val itemPrecioSinIva = unitPrice("item_preciosiniva")
     val itemDescuento = decimal("item_descuento", S.DECIMAL_PRECISION_10, 2).default(0.toBigDecimal())
     val itemMontoDescuento = decimal("item_montodescuento", S.DECIMAL_PRECISION_20, 2).default(0.toBigDecimal())
     val itemPIva = decimal("item_piva", S.DECIMAL_PRECISION_10, 2).default(0.toBigDecimal())

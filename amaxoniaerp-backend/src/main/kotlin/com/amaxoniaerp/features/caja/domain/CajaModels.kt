@@ -26,6 +26,8 @@ data class Caja(
     val defaultTaxRate: Double? = null,
     @SerialName("default_forma_pago_id")
     val defaultFormaPagoId: Int? = null,
+    /** Decimales del precio unitario (2..5); con 2 no se envía. */
+    val decimalesPrecio: Int = 2,
     val currency: CurrencyConfig? = null,
     val serieCaja: String,
     val sucursalNombre: String? = null,

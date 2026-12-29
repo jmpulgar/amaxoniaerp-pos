@@ -1,5 +1,6 @@
 package com.amaxoniaerp.features.items.data
 
+import com.amaxoniaerp.features.companies.data.unitPrice
 import org.jetbrains.exposed.sql.Column
 import org.jetbrains.exposed.sql.ColumnType
 import org.jetbrains.exposed.sql.Table
@@ -70,45 +71,45 @@ abstract class BaseItemsTable(
     val iva = decimal("iva", S.DECIMAL_PRECISION_10, 2).default(0.0.toBigDecimal())
 
     // Costos
-    val costoActual = decimal("costo_actual", S.DECIMAL_PRECISION_10, 2).default(0.0.toBigDecimal())
-    val costoPromedio = decimal("costo_promedio", S.DECIMAL_PRECISION_10, 2).default(0.0.toBigDecimal())
-    val costoAnterior = decimal("costo_anterior", S.DECIMAL_PRECISION_10, 2).default(0.0.toBigDecimal())
+    val costoActual = unitPrice("costo_actual").default(0.0.toBigDecimal())
+    val costoPromedio = unitPrice("costo_promedio").default(0.0.toBigDecimal())
+    val costoAnterior = unitPrice("costo_anterior").default(0.0.toBigDecimal())
 
     // Precios nivel 1
-    val precio1 = decimal("precio1", S.DECIMAL_PRECISION_10, 2).default(0.0.toBigDecimal())
+    val precio1 = unitPrice("precio1").default(0.0.toBigDecimal())
     val utilidad1 = decimal("utilidad1", S.DECIMAL_PRECISION_10, 2).default(0.0.toBigDecimal())
-    val coniva1 = decimal("coniva1", S.DECIMAL_PRECISION_10, 2).default(0.0.toBigDecimal())
+    val coniva1 = unitPrice("coniva1").default(0.0.toBigDecimal())
     val descuento1 = decimal("descuento1", S.DECIMAL_PRECISION_10, 2).default(0.0.toBigDecimal())
 
     // Precios nivel 2
-    val precio2 = decimal("precio2", S.DECIMAL_PRECISION_10, 2).default(0.0.toBigDecimal())
+    val precio2 = unitPrice("precio2").default(0.0.toBigDecimal())
     val utilidad2 = decimal("utilidad2", S.DECIMAL_PRECISION_10, 2).default(0.0.toBigDecimal())
-    val coniva2 = decimal("coniva2", S.DECIMAL_PRECISION_10, 2).default(0.0.toBigDecimal())
+    val coniva2 = unitPrice("coniva2").default(0.0.toBigDecimal())
     val descuento2 = decimal("descuento2", S.DECIMAL_PRECISION_10, 2).default(0.0.toBigDecimal())
 
     // Precios nivel 3
-    val precio3 = decimal("precio3", S.DECIMAL_PRECISION_10, 2).default(0.0.toBigDecimal())
+    val precio3 = unitPrice("precio3").default(0.0.toBigDecimal())
     val utilidad3 = decimal("utilidad3", S.DECIMAL_PRECISION_10, 2).default(0.0.toBigDecimal())
-    val coniva3 = decimal("coniva3", S.DECIMAL_PRECISION_10, 2).default(0.0.toBigDecimal())
+    val coniva3 = unitPrice("coniva3").default(0.0.toBigDecimal())
     val descuento3 = decimal("descuento3", S.DECIMAL_PRECISION_10, 2).default(0.0.toBigDecimal())
 
     // Precios nivel 4
-    val precio4 = decimal("precio4", S.DECIMAL_PRECISION_10, 2).default(0.0.toBigDecimal())
+    val precio4 = unitPrice("precio4").default(0.0.toBigDecimal())
     val utilidad4 = decimal("utilidad4", S.DECIMAL_PRECISION_10, 2).default(0.0.toBigDecimal())
-    val coniva4 = decimal("coniva4", S.DECIMAL_PRECISION_10, 2).default(0.0.toBigDecimal())
+    val coniva4 = unitPrice("coniva4").default(0.0.toBigDecimal())
     val descuento4 = decimal("descuento4", S.DECIMAL_PRECISION_10, 2).default(0.0.toBigDecimal())
 
     // Precios nivel 5
-    val precio5 = decimal("precio5", S.DECIMAL_PRECISION_10, 2).default(0.0.toBigDecimal())
+    val precio5 = unitPrice("precio5").default(0.0.toBigDecimal())
     val utilidad5 = decimal("utilidad5", S.DECIMAL_PRECISION_10, 2).default(0.0.toBigDecimal())
-    val coniva5 = decimal("coniva5", S.DECIMAL_PRECISION_10, 2).default(0.0.toBigDecimal())
+    val coniva5 = unitPrice("coniva5").default(0.0.toBigDecimal())
     val descuento5 = decimal("descuento5", S.DECIMAL_PRECISION_10, 2).default(0.0.toBigDecimal())
 
-    val precio1Extra = decimal("precio1_extra", S.DECIMAL_PRECISION_10, 2).nullable()
-    val precio2Extra = decimal("precio2_extra", S.DECIMAL_PRECISION_10, 2).nullable()
-    val precio3Extra = decimal("precio3_extra", S.DECIMAL_PRECISION_10, 2).nullable()
-    val precio4Extra = decimal("precio4_extra", S.DECIMAL_PRECISION_10, 2).nullable()
-    val precio5Extra = decimal("precio5_extra", S.DECIMAL_PRECISION_10, 2).nullable()
+    val precio1Extra = unitPrice("precio1_extra").nullable()
+    val precio2Extra = unitPrice("precio2_extra").nullable()
+    val precio3Extra = unitPrice("precio3_extra").nullable()
+    val precio4Extra = unitPrice("precio4_extra").nullable()
+    val precio5Extra = unitPrice("precio5_extra").nullable()
 
     // Estado
     val estatus = varchar("estatus", 1).default("A")

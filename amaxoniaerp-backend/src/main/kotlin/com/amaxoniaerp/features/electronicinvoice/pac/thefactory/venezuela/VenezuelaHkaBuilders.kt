@@ -1,7 +1,9 @@
 package com.amaxoniaerp.features.electronicinvoice.pac.thefactory.venezuela
 
+import com.amaxoniaerp.features.companies.data.PriceDecimals
 import com.amaxoniaerp.features.electronicinvoice.domain.InvoiceVEContext
 import com.amaxoniaerp.features.electronicinvoice.domain.VEDetalleData
+import com.amaxoniaerp.features.electronicinvoice.pac.thefactory.formatPrecioUnitario
 import java.math.BigDecimal
 import java.math.RoundingMode
 
@@ -16,6 +18,22 @@ internal fun buildClienteVE(ctx: InvoiceVEContext): VenezuelaHkaCliente =
         )
     }
 
+/**
+ * Con más de 2 decimales de precio el importe en Bs sale del importe en divisa por la tasa, y cantidad ×
+ * unitario puede no reproducirlo: se informa el unitario que sí (igual que `unitarioDeImporte` en PHP).
+ */
+internal fun unitPriceForAmount(det: VEDetalleData): BigDecimal {
+    val amount = det.totalSinIva.add(det.montoDescuento).setScale(MONEY_SCALE, RoundingMode.HALF_UP)
+    val computed = det.cantidad.multiply(det.precioSinIva).setScale(MONEY_SCALE, RoundingMode.HALF_UP)
+    val hasExtraDecimals = det.precioSinIva.stripTrailingZeros().scale() > MONEY_SCALE
+    val isPositive = det.cantidad > BigDecimal.ZERO && amount > BigDecimal.ZERO
+    return if (hasExtraDecimals && isPositive && computed.compareTo(amount) != 0) {
+        amount.divide(det.cantidad, PriceDecimals.MAX, RoundingMode.HALF_UP)
+    } else {
+        det.precioSinIva
+    }
+}
+
 internal fun buildItemVE(det: VEDetalleData): VenezuelaHkaItem {
     val valorIva = det.totalConIva.subtract(det.totalSinIva).max(BigDecimal.ZERO)
     return VenezuelaHkaItem(
@@ -24,7 +42,7 @@ internal fun buildItemVE(det: VEDetalleData): VenezuelaHkaItem {
         referencia = det.referencia?.takeIf { it.isNotBlank() },
         unidadMedida = det.unidadEmpaque?.takeIf { it.isNotBlank() } ?: "UND",
         cantidad = det.cantidad.setScale(QTY_SCALE, RoundingMode.HALF_UP).toPlainString(),
-        precioUnitario = det.precioSinIva.format(),
+        precioUnitario = formatPrecioUnitario(det.cantidad, unitPriceForAmount(det)),
         precioUnitarioDescuento =
             if (det.cantidad > BigDecimal.ZERO && det.montoDescuento > BigDecimal.ZERO) {
                 det.montoDescuento.divide(det.cantidad, MONEY_SCALE, RoundingMode.HALF_UP).toPlainString()

@@ -397,7 +397,7 @@ class PlaceKioskOrderService(
                     itemAlmacen = kioskContext.idAlmacen,
                     itemDescripcion = fullDesc,
                     itemCantidad = itemRecord.cantidad.toDouble(),
-                    itemPrecioSinIva = itemRecord.precioUnitario.setScale(2, RoundingMode.HALF_UP).toDouble(),
+                    itemPrecioSinIva = itemRecord.precioUnitario.setScale(prereqs.decimalesPrecio, RoundingMode.HALF_UP).toDouble(),
                     itemPIva = taxRate.toDouble(),
                     itemTotalSinIva = lineSubtotal.toDouble(),
                     itemTotalConIva = lineTotal.toDouble(),
@@ -504,7 +504,7 @@ class PlaceKioskOrderService(
                 KioskReceiptLine(
                     qty = item.cantidad.toInt(),
                     description = itemDesc,
-                    price = item.precioUnitario.setScale(2, RoundingMode.HALF_UP).toPlainString(),
+                    price = item.precioUnitario.setScale(prereqs.decimalesPrecio, RoundingMode.HALF_UP).toPlainString(),
                     total = lineTotal.toPlainString(),
                     modifiers = item.modifiers.map { it.nombre },
                 )
@@ -578,7 +578,7 @@ class PlaceKioskOrderService(
                 KioskReceiptLine(
                     qty = item.cantidad.toInt(),
                     description = itemDesc,
-                    price = item.precioUnitario.setScale(2, RoundingMode.HALF_UP).toPlainString(),
+                    price = item.precioUnitario.setScale(prereqs.decimalesPrecio, RoundingMode.HALF_UP).toPlainString(),
                     total = lineTotal.toPlainString(),
                     modifiers = item.modifiers.map { it.nombre },
                 )

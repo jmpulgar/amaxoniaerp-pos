@@ -32,4 +32,11 @@ class ItemsTaxRateInferenceTest {
     fun `no taxed price levels means nothing to infer`() {
         assertNull(inferLegalTaxRate(emptyList(), "PA"))
     }
+
+    @Test
+    fun `with 3 decimals tiny prices still resolve to the legal rate`() {
+        // 0.014 * 1.16 = 0.01624 -> 0.016; 0.100 * 1.08 = 0.108.
+        assertEquals(16.0, inferLegalTaxRate(listOf(0.014 to 0.016), "VE", priceDecimals = 3))
+        assertEquals(8.0, inferLegalTaxRate(listOf(0.100 to 0.108), "VE", priceDecimals = 3))
+    }
 }

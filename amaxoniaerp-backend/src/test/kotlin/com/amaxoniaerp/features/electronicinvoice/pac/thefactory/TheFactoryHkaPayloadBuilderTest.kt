@@ -7,6 +7,7 @@ import com.amaxoniaerp.features.electronicinvoice.domain.FEFacturaData
 import com.amaxoniaerp.features.electronicinvoice.domain.FEFormaPagoData
 import com.amaxoniaerp.features.electronicinvoice.domain.FEValidacionException
 import com.amaxoniaerp.features.electronicinvoice.domain.InvoiceFEContext
+import java.math.BigDecimal
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneId
@@ -338,6 +339,16 @@ class TheFactoryHkaPayloadBuilderTest {
         TheFactoryHkaPayloadBuilder(
             Clock.fixed(Instant.parse("2026-09-03T19:00:00Z"), ZoneId.of("America/Panama")),
         )
+
+    @Test
+    fun `unit price keeps 2 decimals unless the line amount needs more`() {
+        assertEquals("65.00", formatPrecioUnitario(BigDecimal("1.0"), BigDecimal("65.0")))
+        assertEquals("0.50", formatPrecioUnitario(BigDecimal("3.0"), BigDecimal("0.50")))
+        // 100 x 0.01 = 1.00 no llega a 1.40.
+        assertEquals("0.01400", formatPrecioUnitario(BigDecimal("100.0"), BigDecimal("0.014")))
+        // 1 x 0.01 = 1 x 0.014 en centavos: alcanza con 2.
+        assertEquals("0.01", formatPrecioUnitario(BigDecimal("1.0"), BigDecimal("0.014")))
+    }
 
     private fun context(
         totalFactura: Double = 100.0,

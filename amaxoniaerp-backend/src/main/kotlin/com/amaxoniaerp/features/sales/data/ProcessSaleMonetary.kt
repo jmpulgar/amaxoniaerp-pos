@@ -2,6 +2,7 @@ package com.amaxoniaerp.features.sales.data
 
 import com.amaxoniaerp.features.companies.data.ParametrosGeneralesTableFactory
 import com.amaxoniaerp.features.companies.data.ParametrosGeneralesTableVE
+import com.amaxoniaerp.features.companies.data.PriceDecimals
 import com.amaxoniaerp.features.companies.data.TasasCambioTableFactory
 import com.amaxoniaerp.features.companies.data.TasasCambioTableVE
 import com.amaxoniaerp.features.sales.domain.InvalidSaleRequestException
@@ -35,6 +36,7 @@ internal data class MonetaryContext(
     val defaultTaxRate: Double,
     val defaultFormaPagoId: Int,
     val diasVencimiento: Int,
+    val decimalesPrecio: Int = PriceDecimals.DEFAULT,
 ) {
     fun toBase(amountRef: Double): BigDecimal {
         val normalizedRef = BigDecimal.valueOf(amountRef)
@@ -52,6 +54,13 @@ internal data class MonetaryContext(
         } else {
             normalizedRef
         }
+    }
+
+    /** Unitario en moneda base con los decimales de precio de la empresa; los importes usan [toBase]. */
+    fun toBasePrice(priceRef: Double): BigDecimal {
+        val price = BigDecimal.valueOf(priceRef)
+        val priceBase = if (multiMoneda == "SI") price.multiply(tasa) else price
+        return priceBase.setScale(decimalesPrecio, RoundingMode.HALF_UP)
     }
 
     fun shouldValidateStock(): Boolean = validarStock.trim().equals("SI", ignoreCase = true)
@@ -98,6 +107,7 @@ internal fun resolveMonetaryContext(
         defaultTaxRate = params[pgTable.porcentajeImpuestoPrincipal].toDouble(),
         defaultFormaPagoId = params[pgTable.defaultIdFormaPagoFactura],
         diasVencimiento = params[pgTable.diasVencimiento],
+        decimalesPrecio = PriceDecimals.current(),
     )
 }
 

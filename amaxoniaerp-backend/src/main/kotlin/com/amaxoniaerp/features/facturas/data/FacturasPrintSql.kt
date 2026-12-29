@@ -37,8 +37,11 @@ internal data class SqlRow(
         }
 }
 
-internal fun BigDecimal.toMoneyString(trimZeros: Boolean = false): String {
-    val scaled = setScale(2, RoundingMode.HALF_UP)
+internal fun BigDecimal.toMoneyString(
+    trimZeros: Boolean = false,
+    decimals: Int = 2,
+): String {
+    val scaled = setScale(decimals, RoundingMode.HALF_UP)
     return if (trimZeros) scaled.stripTrailingZeros().toPlainString() else scaled.toPlainString()
 }
 

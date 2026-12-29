@@ -57,6 +57,12 @@ internal fun LocalDateTime.formatCuentaIso(): String = CUENTA_ISO_FORMATTER.form
 
 internal fun dinero(value: Double): BigDecimal = BigDecimal.valueOf(value).setScale(CUENTA_SCALE, RoundingMode.HALF_EVEN)
 
+/** Precio unitario con los decimales de la empresa (los importes usan [dinero]). */
+internal fun precioUnitario(
+    value: Double,
+    decimales: Int,
+): BigDecimal = BigDecimal.valueOf(value).setScale(decimales, RoundingMode.HALF_EVEN)
+
 internal fun cantidad(value: Double): BigDecimal = BigDecimal.valueOf(value).setScale(QUANTITY_SCALE, RoundingMode.HALF_EVEN)
 
 internal fun cantidadMesaScale(value: BigDecimal): BigDecimal = value.setScale(CUENTA_SCALE, RoundingMode.HALF_EVEN)
