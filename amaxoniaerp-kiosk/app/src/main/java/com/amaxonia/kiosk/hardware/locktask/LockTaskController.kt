@@ -1,9 +1,11 @@
 package com.amaxonia.kiosk.hardware.locktask
 
+import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.admin.DevicePolicyManager
 import android.content.ComponentName
 import android.content.Context
+import android.os.Build
 import com.amaxonia.kiosk.receiver.KioskAdminReceiver
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -14,6 +16,7 @@ class LockTaskController(
     private val devicePolicyManager: DevicePolicyManager? =
         context.getSystemService(Context.DEVICE_POLICY_SERVICE) as? DevicePolicyManager,
     private val adminComponent: ComponentName = KioskAdminReceiver.getComponentName(context),
+    private val sdkInt: Int = Build.VERSION.SDK_INT,
 ) {
     private val _isLockTaskActive = MutableStateFlow(false)
     val isLockTaskActive: StateFlow<Boolean> = _isLockTaskActive.asStateFlow()
@@ -22,6 +25,8 @@ class LockTaskController(
 
     fun isLockTaskPermitted(): Boolean = devicePolicyManager?.isLockTaskPermitted(context.packageName) == true
 
+    // NewApi: setLockTaskFeatures is guarded by [sdkInt] (injected for tests), which lint cannot follow.
+    @SuppressLint("NewApi")
     fun configureKioskPolicies() {
         if (!isDeviceOwner() || devicePolicyManager == null) {
             return
@@ -32,10 +37,13 @@ class LockTaskController(
                 adminComponent,
                 arrayOf(context.packageName),
             )
-            devicePolicyManager.setLockTaskFeatures(
-                adminComponent,
-                DevicePolicyManager.LOCK_TASK_FEATURE_NONE,
-            )
+            // Lock-task features exist since Android 9; before that lock task already blocks everything.
+            if (sdkInt >= Build.VERSION_CODES.P) {
+                devicePolicyManager.setLockTaskFeatures(
+                    adminComponent,
+                    DevicePolicyManager.LOCK_TASK_FEATURE_NONE,
+                )
+            }
             devicePolicyManager.setKeyguardDisabled(adminComponent, true)
             devicePolicyManager.setStatusBarDisabled(adminComponent, true)
         } catch (_: SecurityException) {

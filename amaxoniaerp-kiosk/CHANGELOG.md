@@ -17,6 +17,29 @@ _Nada todavía._
 
 ---
 
+## [0.0.14] — 2026-12-28
+
+Compatibilidad con los kioscos Sunmi K2 con Android 7.1.2.
+
+| Dato | Valor |
+|---|---|
+| `versionCode` | 14 |
+| Variante | `flowerpProdRelease` |
+| APK | `app/build/outputs/apk/flowerpProd/release/app-flow-kiosko-v0.0.14.apk` |
+| SHA-256 | `960B28B52B6C987267A5CBAEE517445EE7814B915B8BDC347EB2D8B9A0B84DD2` |
+
+### Cambiado
+- La app se instala desde Android 7.1 (API 25); antes pedía Android 9 (API 28) y el K2 la rechazaba.
+- En Android 7 y 8 el modo kiosco (lock task) se activa sin configurar sus funciones, que el sistema bloquea igual por defecto.
+
+### Corregido
+- En Android 7 a 13 la conexión con `api.listoerp.app` fallaba por TLS: su certificado de Let's Encrypt termina en ISRG Root X2, que esos Android no traen. La app incluye ahora ISRG Root X1 y X2 como raíces de confianza, además de las del sistema.
+
+### Requisitos
+- Backend y administrativo: sin cambios respecto a 0.0.13.
+
+---
+
 ## [0.0.13] — 2026-12-24
 
 Factura fiscal en Venezuela y registro de clientes.
