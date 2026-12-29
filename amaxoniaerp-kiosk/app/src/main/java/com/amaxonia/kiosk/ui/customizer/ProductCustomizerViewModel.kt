@@ -2,6 +2,7 @@ package com.amaxonia.kiosk.ui.customizer
 
 import androidx.lifecycle.ViewModel
 import com.amaxonia.kiosk.core.money.Money
+import com.amaxonia.kiosk.core.money.UnitPrice
 import com.amaxonia.kiosk.core.network.KioskCurrencyConfig
 import com.amaxonia.kiosk.core.network.KioskItemDto
 import com.amaxonia.kiosk.core.network.KioskModifierGroupDto
@@ -50,12 +51,12 @@ data class CustomizerUiState(
         index in 0..reviewStep &&
             (index <= furthestStep || item.modifierGroups.take(index).all(::isGroupSatisfied))
 
-    val unitPrice: Money
+    val unitPrice: UnitPrice
         get() {
-            val base = Money.fromString(item.price)
+            val base = UnitPrice.fromString(item.price)
             val extras =
-                selectedOptions.values.flatten().fold(Money.ZERO) { acc, opt ->
-                    acc + Money.fromString(opt.extraPrice)
+                selectedOptions.values.flatten().fold(UnitPrice.ZERO) { acc, opt ->
+                    acc + UnitPrice.fromString(opt.extraPrice)
                 }
             return base + extras
         }
@@ -226,7 +227,7 @@ class ProductCustomizerViewModel(
                 SelectedModifier(
                     optionId = opt.id,
                     optionName = opt.name,
-                    extraPrice = Money.fromString(opt.extraPrice),
+                    extraPrice = UnitPrice.fromString(opt.extraPrice),
                 )
             }
 

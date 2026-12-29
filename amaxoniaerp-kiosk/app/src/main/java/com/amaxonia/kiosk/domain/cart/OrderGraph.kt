@@ -1,6 +1,7 @@
 package com.amaxonia.kiosk.domain.cart
 
 import com.amaxonia.kiosk.core.money.Money
+import com.amaxonia.kiosk.core.money.UnitPrice
 import com.amaxonia.kiosk.core.network.KioskCurrencyConfig
 import com.amaxonia.kiosk.core.network.KioskItemDto
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -12,7 +13,7 @@ import java.util.UUID
 data class SelectedModifier(
     val optionId: Int,
     val optionName: String,
-    val extraPrice: Money,
+    val extraPrice: UnitPrice,
 )
 
 data class CartLine(
@@ -22,10 +23,10 @@ data class CartLine(
     val selectedModifiers: List<SelectedModifier> = emptyList(),
     val note: String? = null,
 ) {
-    val unitPrice: Money
+    val unitPrice: UnitPrice
         get() {
-            val basePrice = Money.fromString(item.price)
-            val modifiersPrice = selectedModifiers.fold(Money.ZERO) { acc, mod -> acc + mod.extraPrice }
+            val basePrice = UnitPrice.fromString(item.price)
+            val modifiersPrice = selectedModifiers.fold(UnitPrice.ZERO) { acc, mod -> acc + mod.extraPrice }
             return basePrice + modifiersPrice
         }
 
@@ -56,11 +57,18 @@ class OrderGraph {
     private val _currencyConfig = MutableStateFlow(KioskCurrencyConfig())
     val currencyConfig: StateFlow<KioskCurrencyConfig> = _currencyConfig.asStateFlow()
 
+    private val _priceDecimals = MutableStateFlow(UnitPrice.MIN_DECIMALS)
+    val priceDecimals: StateFlow<Int> = _priceDecimals.asStateFlow()
+
     val totalItemCount: Int
         get() = _lines.value.sumOf { it.quantity }
 
     val subtotal: Money
         get() = _lines.value.fold(Money.ZERO) { acc, line -> acc + line.lineTotal }
+
+    fun setPriceDecimals(decimals: Int) {
+        _priceDecimals.value = UnitPrice.normalizeDecimals(decimals)
+    }
 
     fun setCurrencyConfig(config: KioskCurrencyConfig) {
         _currencyConfig.value = config

@@ -1,6 +1,7 @@
 package com.amaxonia.kiosk.screenshots
 
 import com.amaxonia.kiosk.core.money.Money
+import com.amaxonia.kiosk.core.money.UnitPrice
 import com.amaxonia.kiosk.core.network.KioskCategoryDto
 import com.amaxonia.kiosk.core.network.KioskChargeDto
 import com.amaxonia.kiosk.core.network.KioskCurrencyConfig
@@ -133,9 +134,9 @@ object ScreenshotFixtures {
                 item = comboDobleQueso,
                 modifiers =
                     listOf(
-                        SelectedModifier(102, "Grande", Money.fromString("1.25")),
-                        SelectedModifier(112, "Limonada natural", Money.fromString("0.75")),
-                        SelectedModifier(121, "Tocino crujiente", Money.fromString("1.00")),
+                        SelectedModifier(102, "Grande", UnitPrice.fromString("1.25")),
+                        SelectedModifier(112, "Limonada natural", UnitPrice.fromString("0.75")),
+                        SelectedModifier(121, "Tocino crujiente", UnitPrice.fromString("1.00")),
                     ),
                 note = "Sin pepinillos, por favor",
             )

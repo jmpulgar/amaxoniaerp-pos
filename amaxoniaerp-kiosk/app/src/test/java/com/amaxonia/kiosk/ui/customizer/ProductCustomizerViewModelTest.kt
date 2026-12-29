@@ -1,6 +1,7 @@
 package com.amaxonia.kiosk.ui.customizer
 
 import com.amaxonia.kiosk.core.money.Money
+import com.amaxonia.kiosk.core.money.UnitPrice
 import com.amaxonia.kiosk.core.network.KioskCurrencyConfig
 import com.amaxonia.kiosk.core.network.KioskItemDto
 import com.amaxonia.kiosk.core.network.KioskModifierGroupDto
@@ -164,7 +165,7 @@ class ProductCustomizerViewModelTest {
         viewModel.toggleOption(multiOptionalGroup, bbq)
 
         // Base 5.00 + 0.50 + 0.25 = 5.75
-        assertEquals(Money.fromString("5.75"), viewModel.uiState.value.unitPrice)
+        assertEquals(UnitPrice.fromString("5.75"), viewModel.uiState.value.unitPrice)
         assertEquals(Money.fromString("5.75"), viewModel.uiState.value.totalPrice)
 
         // Increment quantity to 3 -> 5.75 * 3 = 17.25

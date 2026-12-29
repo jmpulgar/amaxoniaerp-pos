@@ -76,7 +76,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.amaxonia.kiosk.R
-import com.amaxonia.kiosk.core.money.Money
+import com.amaxonia.kiosk.core.money.UnitPrice
 import com.amaxonia.kiosk.core.network.KioskItemDto
 import com.amaxonia.kiosk.core.network.KioskModifierGroupDto
 import com.amaxonia.kiosk.core.network.KioskModifierOptionDto
@@ -213,7 +213,7 @@ fun CustomizerScreen(
 @Composable
 private fun ProductHeader(
     item: KioskItemDto,
-    unitPrice: Money,
+    unitPrice: UnitPrice,
     stepNumber: Int,
     stepCount: Int,
 ) {
@@ -607,7 +607,7 @@ private fun ChoiceTile(
 @Composable
 private fun OptionPrice(option: KioskModifierOptionDto) {
     val colors = MaterialTheme.colorScheme
-    val extra = remember(option.extraPrice) { Money.fromString(option.extraPrice) }
+    val extra = remember(option.extraPrice) { UnitPrice.fromString(option.extraPrice) }
     val text =
         when {
             option.soldOut -> stringResource(R.string.menu_sold_out)
@@ -741,7 +741,7 @@ private fun ChoiceSummaryRow(
     onChange: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
-    val extras = remember(chosen) { chosen.fold(Money.ZERO) { acc, opt -> acc + Money.fromString(opt.extraPrice) } }
+    val extras = remember(chosen) { chosen.fold(UnitPrice.ZERO) { acc, opt -> acc + UnitPrice.fromString(opt.extraPrice) } }
     Row(
         modifier =
             Modifier

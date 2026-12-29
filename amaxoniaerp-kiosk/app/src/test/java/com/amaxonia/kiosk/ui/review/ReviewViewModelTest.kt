@@ -1,6 +1,7 @@
 package com.amaxonia.kiosk.ui.review
 
 import com.amaxonia.kiosk.core.money.Money
+import com.amaxonia.kiosk.core.money.UnitPrice
 import com.amaxonia.kiosk.core.network.KioskCurrencyConfig
 import com.amaxonia.kiosk.core.network.KioskItemDto
 import com.amaxonia.kiosk.domain.cart.OrderGraph
@@ -78,7 +79,7 @@ class ReviewViewModelTest {
     fun `initializes with existing orderGraph lines and calculations`() {
         orderGraph.addLine(
             item = item1,
-            modifiers = listOf(SelectedModifier(optionId = 1, optionName = "Extra Queso", extraPrice = Money.fromString("0.50"))),
+            modifiers = listOf(SelectedModifier(optionId = 1, optionName = "Extra Queso", extraPrice = UnitPrice.fromString("0.50"))),
             note = "Sin pepinillo",
             qty = 2,
         )
@@ -94,7 +95,7 @@ class ReviewViewModelTest {
         assertEquals("Hamburguesa Clásica", line.item.name)
         assertEquals(2, line.quantity)
         assertEquals("Sin pepinillo", line.note)
-        assertEquals(Money.fromString("5.00"), line.unitPrice)
+        assertEquals(UnitPrice.fromString("5.00"), line.unitPrice)
         assertEquals(Money.fromString("10.00"), line.lineTotal)
         assertEquals(Money.fromString("10.00"), state.subtotal)
     }

@@ -127,6 +127,8 @@ data class KioskConfigResponse(
     val manualCardPayment: Boolean? = null,
     /** The caja has a fiscal printer in Flow: every sale must print its fiscal invoice there. */
     val fiscalPrinter: Boolean = false,
+    /** Decimals of unit prices (2..5); amounts always use 2. Older backends do not send it. */
+    val decimalesPrecio: Int = 2,
 )
 
 @Serializable

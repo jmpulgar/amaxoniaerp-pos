@@ -73,6 +73,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.amaxonia.kiosk.R
 import com.amaxonia.kiosk.core.money.Money
+import com.amaxonia.kiosk.core.money.UnitPrice
 import com.amaxonia.kiosk.core.network.KioskCategoryDto
 import com.amaxonia.kiosk.core.network.KioskCurrencyConfig
 import com.amaxonia.kiosk.core.network.KioskItemDto
@@ -85,6 +86,7 @@ import com.amaxonia.kiosk.ui.components.KioskCard
 import com.amaxonia.kiosk.ui.components.KioskConfirmDialog
 import com.amaxonia.kiosk.ui.components.KioskImage
 import com.amaxonia.kiosk.ui.components.KioskToast
+import com.amaxonia.kiosk.ui.components.LocalPriceDecimals
 import com.amaxonia.kiosk.ui.components.displayName
 import com.amaxonia.kiosk.ui.components.foodGlyphFor
 import com.amaxonia.kiosk.ui.components.outline
@@ -732,8 +734,9 @@ private fun ProductCard(
     selected: Boolean = false,
 ) {
     val colors = MaterialTheme.colorScheme
-    val money = remember(item.price) { Money.fromString(item.price) }
-    val secondaryText = remember(money, currency) { money.secondaryText(currency) }
+    val unitPrice = remember(item.price) { UnitPrice.fromString(item.price) }
+    val priceDecimals = LocalPriceDecimals.current
+    val secondaryText = remember(unitPrice, currency, priceDecimals) { unitPrice.secondaryText(currency, priceDecimals) }
     val glyph = remember(item.name, categoryName) { foodGlyphFor(item.name, categoryName) }
     val contentAlpha = if (item.soldOut) SOLD_OUT_CONTENT_ALPHA else 1f
 
@@ -776,7 +779,7 @@ private fun ProductCard(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = money.priceText(),
+                        text = unitPrice.priceText(),
                         style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Black),
                         color = colors.primary,
                         maxLines = 1,

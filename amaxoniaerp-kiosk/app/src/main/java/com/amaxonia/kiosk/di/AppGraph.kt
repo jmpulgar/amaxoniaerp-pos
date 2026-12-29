@@ -152,6 +152,7 @@ class AppGraph(
             .filterNotNull()
             .onEach {
                 orderGraph.setCurrencyConfig(it.currency)
+                orderGraph.setPriceDecimals(it.decimalesPrecio)
                 // While the attract loop runs, have the menu ready before the customer taps "start".
                 prefetchCatalog()
             }.launchIn(appScope)

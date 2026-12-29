@@ -55,6 +55,7 @@ import com.amaxonia.kiosk.ui.attract.AttractScreen
 import com.amaxonia.kiosk.ui.attract.AttractViewModel
 import com.amaxonia.kiosk.ui.cajasetup.CajaSetupScreen
 import com.amaxonia.kiosk.ui.cajasetup.CajaSetupViewModel
+import com.amaxonia.kiosk.ui.components.LocalPriceDecimals
 import com.amaxonia.kiosk.ui.components.LocalPriceSymbol
 import com.amaxonia.kiosk.ui.components.priceSymbol
 import com.amaxonia.kiosk.ui.customer.CustomerIdScreen
@@ -173,11 +174,13 @@ fun KioskRoot(appGraph: AppGraph) {
         }
 
     val currency by appGraph.orderGraph.currencyConfig.collectAsStateWithLifecycle()
+    val priceDecimals by appGraph.orderGraph.priceDecimals.collectAsStateWithLifecycle()
 
     CompositionLocalProvider(
         LocalConfiguration provides localizedConfig,
         LocalContext provides localizedContext,
         LocalPriceSymbol provides currency.priceSymbol,
+        LocalPriceDecimals provides priceDecimals,
     ) {
         // Maps the 1080x1920 design canvas onto the real window, whatever its density or font scale.
         KioskScaledCanvas {
