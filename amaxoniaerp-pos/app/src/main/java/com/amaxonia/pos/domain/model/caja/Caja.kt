@@ -1,5 +1,6 @@
 package com.amaxonia.pos.domain.model.caja
 
+import com.amaxonia.pos.domain.model.money.PriceScale
 import com.amaxonia.pos.domain.model.seller.Seller
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -27,6 +28,8 @@ data class Caja(
     val defaultTaxRate: Double? = null,
     @SerialName("default_forma_pago_id")
     val defaultFormaPagoId: Int? = null,
+    /** Decimales del precio unitario; un backend anterior no lo envía y vale 2. */
+    val decimalesPrecio: Int = 2,
     val currency: CurrencyConfig? = null,
     val serieCaja: String,
     val sucursalNombre: String? = null,
@@ -37,6 +40,8 @@ data class Caja(
     @SerialName("almacenes")
     val almacenes: List<Int> = emptyList(),
 ) {
+    val priceDecimals: Int get() = PriceScale.normalize(decimalesPrecio)
+
     fun getEffectiveWarehouseIds(): List<Int> =
         almacenes.ifEmpty { defaultWarehouseId?.let { listOf(it) } ?: codAlmacen?.takeIf { it > 0 }?.let { listOf(it) } ?: emptyList() }
 }

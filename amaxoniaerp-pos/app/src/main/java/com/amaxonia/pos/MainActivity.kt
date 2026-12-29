@@ -11,7 +11,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.amaxonia.pos.composition.DependencyContainer
 import com.amaxonia.pos.core.device.DeviceClass
 import com.amaxonia.pos.core.device.deviceClassFor
@@ -19,7 +21,9 @@ import com.amaxonia.pos.core.logging.SafeLog
 import com.amaxonia.pos.data.local.readAuthSnapshot
 import com.amaxonia.pos.data.local.readCompanySession
 import com.amaxonia.pos.data.printer.RapidPayBridge
+import com.amaxonia.pos.domain.model.money.PriceScale
 import com.amaxonia.pos.ui.common.LocalDeviceClass
+import com.amaxonia.pos.ui.common.LocalPriceDecimals
 import com.amaxonia.pos.ui.common.rememberDeviceClass
 import com.amaxonia.pos.ui.navigation.AppNavigation
 import com.amaxonia.pos.ui.theme.PosTheme
@@ -60,7 +64,11 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             PosTheme {
-                CompositionLocalProvider(LocalDeviceClass provides rememberDeviceClass()) {
+                val activeCaja by DependencyContainer.cajaRepository.activeCaja.collectAsStateWithLifecycle()
+                CompositionLocalProvider(
+                    LocalDeviceClass provides rememberDeviceClass(),
+                    LocalPriceDecimals provides (activeCaja?.priceDecimals ?: PriceScale.DEFAULT),
+                ) {
                     Surface(
                         modifier = Modifier.fillMaxSize(),
                         color = MaterialTheme.colorScheme.background,

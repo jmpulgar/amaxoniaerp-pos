@@ -3,6 +3,7 @@ package com.amaxonia.pos.data.printer
 import com.amaxonia.pos.data.local.CompanyDetailsSnapshot
 import com.amaxonia.pos.domain.model.Transaction
 import com.amaxonia.pos.domain.model.caja.Caja
+import com.amaxonia.pos.domain.model.money.PriceScale
 import com.amaxonia.pos.domain.model.sales.ClientePrintDto
 import com.amaxonia.pos.domain.model.sales.EmpresaPrintDto
 import com.amaxonia.pos.domain.model.sales.FacturaPrintPayloadDto
@@ -22,7 +23,7 @@ object LocalInvoicePrintPayloadMapper {
         caja: Caja? = null,
     ): FacturaPrintPayloadDto {
         val invoice = request.factura
-        val items = mapRequestItems(request)
+        val items = mapRequestItems(request, PriceScale.normalize(caja?.decimalesPrecio))
         val pagos = mapRequestPagos(request)
         val dateIso =
             invoice.fechaFactura?.takeIf { it.isNotBlank() }
@@ -70,10 +71,14 @@ object LocalInvoicePrintPayloadMapper {
         company: CompanyDetailsSnapshot? = null,
         caja: Caja? = null,
     ): FacturaPrintPayloadDto {
-        val products = mapTransactionProducts(transaction)
+        val products = mapTransactionProducts(transaction, PriceScale.normalize(caja?.decimalesPrecio))
         val payments = mapTransactionPayments(transaction)
         val totalTax = products.sumOf { it.impuesto.toDoubleOrNull() ?: 0.0 }
-        val subtotal = products.sumOf { (it.precioUnitario.toDoubleOrNull() ?: 0.0) * (it.cantidad.toDoubleOrNull() ?: 1.0) }
+        val subtotal =
+            products.zip(transaction.fiscalItems).sumOf { (product, item) ->
+                item.lineAmountWithoutTax
+                    ?: ((product.precioUnitario.toDoubleOrNull() ?: 0.0) * (product.cantidad.toDoubleOrNull() ?: 1.0))
+            }
 
         return FacturaPrintPayloadDto(
             facturaId = transaction.id,
@@ -124,14 +129,17 @@ object LocalInvoicePrintPayloadMapper {
         )
     }
 
-    private fun mapRequestItems(request: ProcessSaleRequestDto): List<ProductoPrintDto> =
+    private fun mapRequestItems(
+        request: ProcessSaleRequestDto,
+        priceDecimals: Int,
+    ): List<ProductoPrintDto> =
         request.items.map { item ->
             val taxAmount = (item.itemTotalConIva - item.itemTotalSinIva).coerceAtLeast(0.0)
             ProductoPrintDto(
                 nombre = item.itemDescripcion,
                 cantidad = formatQuantity(item.itemCantidadTotal),
                 unidad = item.itemUnidadEmpaque.ifBlank { "UND" },
-                precioUnitario = formatMoney(item.itemPrecioSinIva),
+                precioUnitario = PriceScale.format(item.itemPrecioSinIva, priceDecimals),
                 descuento = formatMoney(item.itemMontoDescuento),
                 impuesto = formatMoney(taxAmount),
                 total = formatMoney(item.itemTotalConIva),
@@ -150,16 +158,19 @@ object LocalInvoicePrintPayloadMapper {
             )
         }
 
-    private fun mapTransactionProducts(transaction: Transaction): List<ProductoPrintDto> =
+    private fun mapTransactionProducts(
+        transaction: Transaction,
+        priceDecimals: Int,
+    ): List<ProductoPrintDto> =
         transaction.fiscalItems.map { item ->
-            val totalSinIva = item.quantity * item.unitPriceWithoutTax
+            val totalSinIva = item.lineAmountWithoutTax ?: (item.quantity * item.unitPriceWithoutTax)
             val taxAmount = totalSinIva * (item.iva / PERCENT_DIVISOR)
             val totalConIva = totalSinIva + taxAmount
             ProductoPrintDto(
                 nombre = item.description,
                 cantidad = formatQuantity(item.quantity),
                 unidad = "UND",
-                precioUnitario = formatMoney(item.unitPriceWithoutTax),
+                precioUnitario = PriceScale.format(item.unitPriceWithoutTax, priceDecimals),
                 descuento = "0.00",
                 impuesto = formatMoney(taxAmount),
                 total = formatMoney(totalConIva),

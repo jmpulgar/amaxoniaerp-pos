@@ -1,6 +1,7 @@
 package com.amaxonia.pos.data.printer.panama
 
 import com.amaxonia.pos.domain.model.creditnote.CreditNoteDetailDto
+import com.amaxonia.pos.domain.model.money.PriceScale
 import com.amaxonia.pos.domain.model.printer.TicketAlign
 import com.amaxonia.pos.domain.model.printer.TicketDocument
 import com.amaxonia.pos.domain.model.printer.TicketElement
@@ -82,7 +83,7 @@ class PanamaCreditNoteTicketFormatter {
                         listOf(
                             line.codigo.ifBlank { "-" },
                             formatDecimals(line.cantidad, QUANTITY_DECIMALS),
-                            formatDecimals(line.precioSinIva, AMOUNT_DECIMALS),
+                            formatDecimals(line.precioSinIva, PriceScale.of(line.precioSinIva)),
                             formatDecimals(line.totalConIva, AMOUNT_DECIMALS),
                         ),
                     widths = PRODUCT_COLUMN_WIDTHS,

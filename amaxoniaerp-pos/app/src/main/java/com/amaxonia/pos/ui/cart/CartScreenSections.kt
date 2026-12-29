@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.amaxonia.pos.domain.model.CartItem
 import com.amaxonia.pos.domain.model.ItemCarrito
+import com.amaxonia.pos.domain.model.money.PriceScale
 import com.amaxonia.pos.ui.common.SellerSelectorBottomSheet
 import com.amaxonia.pos.ui.common.components.CartEmptyState
 import java.util.Locale
@@ -66,14 +67,10 @@ internal class CartEditState {
         target = newTarget
         item = newItem
         value =
-            String.format(
-                Locale.getDefault(),
-                "%.2f",
-                when (newTarget) {
-                    CartEditTarget.PRICE -> newItem.unitPriceWithTax
-                    CartEditTarget.DISCOUNT -> newItem.discountPercent
-                },
-            )
+            when (newTarget) {
+                CartEditTarget.PRICE -> PriceScale.format(newItem.unitPriceWithTax, newItem.priceDecimals, Locale.getDefault())
+                CartEditTarget.DISCOUNT -> String.format(Locale.getDefault(), "%.2f", newItem.discountPercent)
+            }
     }
 
     fun clear() {

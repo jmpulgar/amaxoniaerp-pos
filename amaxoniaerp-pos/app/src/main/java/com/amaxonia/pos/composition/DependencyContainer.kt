@@ -60,6 +60,7 @@ import com.amaxonia.pos.data.repository.RoomPendingSalesReader
 import com.amaxonia.pos.data.repository.SalesRepositoryImpl
 import com.amaxonia.pos.data.repository.SesionMesaRepositoryImpl
 import com.amaxonia.pos.data.repository.TenantJsonClient
+import com.amaxonia.pos.domain.model.money.PriceScale
 import com.amaxonia.pos.domain.usecase.sync.PurgeOfflineCatalogDataUseCase
 import com.amaxonia.pos.data.sync.CatalogDaos
 import com.amaxonia.pos.data.sync.CatalogSyncer
@@ -229,7 +230,16 @@ object DependencyContainer {
     lateinit var reportRepository: ReportRepository
         private set
     val appClock = SystemAppClock()
-    val cartRepository = CartRepository()
+    val cartRepository =
+        CartRepository(
+            priceDecimalsProvider = {
+                if (::cajaRepository.isInitialized) {
+                    PriceScale.normalize(cajaRepository.activeCaja.value?.decimalesPrecio)
+                } else {
+                    PriceScale.DEFAULT
+                }
+            },
+        )
     val restoreDraftInvoiceUseCase = RestoreDraftInvoiceUseCase(JsonDraftInvoiceRestorer(cartRepository))
     lateinit var cajaRepository: CajaRepository
         private set

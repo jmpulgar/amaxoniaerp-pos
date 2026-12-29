@@ -4,6 +4,7 @@ import coil.request.ImageRequest
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import com.amaxonia.pos.ui.common.unitPriceText
 import kotlinx.coroutines.delay
 import com.amaxonia.pos.ui.common.components.pressScale
 import androidx.compose.ui.graphics.Color
@@ -106,7 +107,7 @@ fun ProductCard(
             Spacer(modifier = Modifier.height(8.dp))
             // Precio en su propia fila (adaptive: montos grandes encogen sin recortarse).
             AdaptiveAmountText(
-                text = "$${String.format(Locale.getDefault(), "%.2f", product.price)}",
+                text = "$${unitPriceText(product.price)}",
                 baseStyle = PosTextStyles.priceTileLarge,
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.fillMaxWidth(),
@@ -265,7 +266,7 @@ private fun ProductListRowInfo(
             }
         }
         AdaptiveAmountText(
-            text = "$${String.format(Locale.getDefault(), "%.2f", product.price)}",
+            text = "$${unitPriceText(product.price)}",
             baseStyle = PosTextStyles.priceTileLarge,
             color = MaterialTheme.colorScheme.primary,
             options =

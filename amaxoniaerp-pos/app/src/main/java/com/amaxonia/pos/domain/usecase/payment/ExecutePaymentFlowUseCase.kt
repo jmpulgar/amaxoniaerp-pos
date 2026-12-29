@@ -5,6 +5,7 @@ import com.amaxonia.pos.domain.model.Transaction
 import com.amaxonia.pos.domain.model.TransactionFiscalItem
 import com.amaxonia.pos.domain.model.TransactionStatus
 import com.amaxonia.pos.domain.model.money.Money
+import com.amaxonia.pos.domain.model.money.PriceScale
 import com.amaxonia.pos.domain.model.payment.FormaPago
 import com.amaxonia.pos.domain.model.payment.GatewayLaunchPayload
 import com.amaxonia.pos.domain.model.payment.GatewayPaymentRequest
@@ -563,8 +564,20 @@ internal class CompletePaymentSaleUseCase(
                                 sale.financials.exchangeRate,
                                 sale.financials.isMultiCurrency,
                                 input.countryCode,
+                                sale.financials.priceDecimals,
                             ),
                         iva = item.itemPIva,
+                        lineAmountWithoutTax =
+                            item.itemTotalSinIva
+                                .takeIf { sale.financials.priceDecimals > PriceScale.DEFAULT }
+                                ?.let { lineAmount ->
+                                    fiscalPrintAmount(
+                                        lineAmount,
+                                        sale.financials.exchangeRate,
+                                        sale.financials.isMultiCurrency,
+                                        input.countryCode,
+                                    )
+                                },
                     )
                 },
         )
@@ -597,6 +610,7 @@ internal class CompletePaymentSaleUseCase(
         rate: Double,
         isMultiCurrency: Boolean,
         countryCode: String,
+        decimals: Int = Money.SCALE,
     ): Double {
         val fiscalAmount =
             if (countryCode != VENEZUELA_CODE) {
@@ -605,7 +619,7 @@ internal class CompletePaymentSaleUseCase(
                 val normalizedAmount = amount.coerceAtLeast(0.0)
                 if (isMultiCurrency) normalizedAmount * checkNotNull(rate.takeIf { it > 0.0 }) else normalizedAmount
             }
-        return Money.fromDouble(fiscalAmount).toDouble()
+        return PriceScale.round(fiscalAmount, decimals).toDouble()
     }
 }
 

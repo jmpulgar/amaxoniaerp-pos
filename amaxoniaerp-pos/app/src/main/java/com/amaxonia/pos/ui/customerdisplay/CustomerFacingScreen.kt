@@ -60,6 +60,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.amaxonia.pos.domain.model.CartItem
 import com.amaxonia.pos.domain.model.ItemCarrito
 import com.amaxonia.pos.domain.model.money.Money
+import com.amaxonia.pos.domain.model.money.PriceScale
 import com.amaxonia.pos.domain.repository.ActiveCajaReader
 import com.amaxonia.pos.domain.repository.CartRepository
 import com.amaxonia.pos.domain.repository.CashCloseContextReader
@@ -664,7 +665,7 @@ private fun CustomerItemRow(
             )
 
             Text(
-                text = formatMoney(item.unitPriceWithTax),
+                text = "$ ${PriceScale.format(item.unitPriceWithTax, item.priceDecimals)}",
                 style = MaterialTheme.typography.bodyMedium,
                 textAlign = TextAlign.End,
                 modifier = Modifier.weight(1.0f),

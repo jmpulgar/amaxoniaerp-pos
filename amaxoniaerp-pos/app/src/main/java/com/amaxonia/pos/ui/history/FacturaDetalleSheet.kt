@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.sp
 import com.amaxonia.pos.domain.model.ElectronicInvoiceStatus
 import com.amaxonia.pos.domain.model.Transaction
 import com.amaxonia.pos.domain.model.isOfflinePending
+import com.amaxonia.pos.domain.model.money.PriceScale
 import com.amaxonia.pos.domain.model.sales.FacturaDetalleItemDto
 import com.amaxonia.pos.ui.common.components.AdaptiveAmountOptions
 import com.amaxonia.pos.ui.common.components.AdaptiveAmountText
@@ -657,7 +658,7 @@ private fun DetalleItemAmounts(
                 ),
         )
         Text(
-            text = "c/u ${String.format(Locale.getDefault(), "%.2f", item.precioUnitario)}",
+            text = "c/u ${PriceScale.format(item.precioUnitario, PriceScale.of(item.precioUnitario), Locale.getDefault())}",
             fontSize = 11.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

@@ -143,4 +143,24 @@ class PedidoCartUseCasesTest {
         cart.clearCart()
         assertNull(cart.linkedPedido.value)
     }
+
+    @Test
+    fun `con 3 decimales de precio el carrito y el pedido no recortan el unitario`() =
+        runBlocking {
+            cart = CartRepository(priceDecimalsProvider = { 3 })
+            val granel =
+                product.copy(
+                    isExempt = true,
+                    taxRate = 0.0,
+                    prices = listOf(PriceLevel(label = "A", price = 0.014, pricePlusTax = 0.014)),
+                )
+            cart.setClient(Client(id = "client-1", code = "C0001"))
+            cart.addToCart(granel, 100)
+            val repository = RecordingPedidoRepository()
+
+            assertTrue(useCase(repository)(CreatePedidoAttempt("pedido-3")).isSuccess)
+            val request = repository.created.single()
+            assertEquals(0.014, request.items.single().itemPrecioSinIva, 0.0)
+            assertEquals(1.40, request.pedido.totalizarTotalGeneral, 0.0)
+        }
 }

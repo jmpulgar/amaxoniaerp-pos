@@ -1,6 +1,7 @@
 package com.amaxonia.pos.domain.usecase.payment
 
 import com.amaxonia.pos.domain.model.money.Money
+import com.amaxonia.pos.domain.model.money.PriceScale
 import com.amaxonia.pos.domain.model.sales.SaleItemDto
 import com.amaxonia.pos.domain.model.sales.SaleTaxDto
 import java.math.BigDecimal
@@ -28,9 +29,17 @@ class CalculateSaleTotalsUseCase {
 
         fun bd(value: Double): BigDecimal = BigDecimal.valueOf(value).setScale(scale, mode)
 
+        // Con un unitario de más de 2 decimales, recortarlo aquí perdería el importe (0.014 → 0.01).
+        fun grossAmount(item: SaleItemDto): BigDecimal =
+            if (PriceScale.of(item.itemPrecioSinIva) > PriceScale.DEFAULT) {
+                bd(item.itemTotalSinIva) + bd(item.itemMontoDescuento)
+            } else {
+                bd(item.itemPrecioSinIva).multiply(bd(item.itemCantidad))
+            }
+
         val subtotalGross =
             items
-                .fold(zero) { acc, item -> acc + bd(item.itemPrecioSinIva).multiply(bd(item.itemCantidad)) }
+                .fold(zero) { acc, item -> acc + grossAmount(item) }
                 .setScale(scale, mode)
         val itemDiscounts = items.fold(zero) { acc, item -> acc + bd(item.itemMontoDescuento) }.setScale(scale, mode)
         val subtotalNet = items.fold(zero) { acc, item -> acc + bd(item.itemTotalSinIva) }.setScale(scale, mode)

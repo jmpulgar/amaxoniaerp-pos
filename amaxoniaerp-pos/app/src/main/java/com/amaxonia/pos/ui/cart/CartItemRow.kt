@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.sp
 import coil.compose.SubcomposeAsyncImage
 import coil.compose.SubcomposeAsyncImageContent
 import com.amaxonia.pos.domain.model.CartItem
+import com.amaxonia.pos.domain.model.money.PriceScale
 import com.amaxonia.pos.ui.common.components.AdaptiveAmountOptions
 import com.amaxonia.pos.ui.common.components.AdaptiveAmountText
 import com.amaxonia.pos.ui.theme.PosTextStyles
@@ -305,10 +306,10 @@ private fun CartItemMetadataRow(
             horizontalArrangement = Arrangement.spacedBy(5.dp),
         ) {
             Text(
-                text = "$ ${String.format(
-                    Locale.getDefault(),
-                    "%.2f",
+                text = "$ ${PriceScale.format(
                     item.unitPriceWithTax,
+                    item.priceDecimals,
+                    Locale.getDefault(),
                 )}/${item.displayUnitLabel.lowercase()}",
                 style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp, fontWeight = FontWeight.Medium),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -401,7 +402,7 @@ private fun CompactPriceLevelChip(
                     } else {
                         level.unitPricePlusTax.takeIf { it > 0.0 } ?: level.unitPrice.takeIf { it > 0.0 } ?: level.pricePlusTax
                     }
-                val formattedPrice = String.format(Locale.getDefault(), "%.2f", levelPrice)
+                val formattedPrice = PriceScale.format(levelPrice, item.priceDecimals, Locale.getDefault())
 
                 DropdownMenuItem(
                     text = {

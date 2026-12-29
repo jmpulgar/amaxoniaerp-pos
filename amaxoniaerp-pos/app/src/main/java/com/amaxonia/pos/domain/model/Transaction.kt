@@ -73,6 +73,12 @@ data class TransactionFiscalItem(
     val quantity: Double = 1.0,
     val unitPriceWithoutTax: Double = 0.0,
     val iva: Double = 0.0,
+    /**
+     * Importe de la línea sin impuesto, en la moneda de impresión. Solo se informa cuando la empresa
+     * usa más de 2 decimales de precio: la impresora fiscal no los admite y podría no llegar al
+     * importe multiplicando cantidad × unitario.
+     */
+    val lineAmountWithoutTax: Double? = null,
 )
 
 fun Transaction.isOfflinePending(): Boolean =

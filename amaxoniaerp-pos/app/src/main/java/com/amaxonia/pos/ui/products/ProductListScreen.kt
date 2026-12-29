@@ -64,6 +64,7 @@ import com.amaxonia.pos.core.logging.SafeLog
 import com.amaxonia.pos.domain.model.ProductStock
 import com.amaxonia.pos.domain.model.ProductWarehouseStock
 import com.amaxonia.pos.ui.common.injectedViewModel
+import com.amaxonia.pos.ui.common.unitPriceText
 import com.amaxonia.pos.ui.theme.PosPalette
 
 /**
@@ -311,7 +312,7 @@ fun ProductItem(
             }
             Column(horizontalAlignment = Alignment.End) {
                 Text(
-                    "$${String.format(java.util.Locale.getDefault(), "%.2f", product.prices.firstOrNull()?.pricePlusTax ?: 0.0)}",
+                    "$${unitPriceText(product.prices.firstOrNull()?.pricePlusTax ?: 0.0)}",
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary,
                     fontSize = 16.sp,

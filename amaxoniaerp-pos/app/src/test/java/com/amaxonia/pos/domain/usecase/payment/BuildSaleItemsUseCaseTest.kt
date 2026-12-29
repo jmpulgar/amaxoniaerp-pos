@@ -3,6 +3,7 @@ package com.amaxonia.pos.domain.usecase.payment
 import com.amaxonia.pos.domain.model.CartItem
 import com.amaxonia.pos.domain.model.LotAssignment
 import com.amaxonia.pos.domain.model.Product
+import com.amaxonia.pos.domain.model.computeFinancialSnapshot
 import com.amaxonia.pos.domain.model.money.MinorUnitMoney
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -208,4 +209,52 @@ class BuildSaleItemsUseCaseTest {
             gobFamily = "invalid",
             unitPackage = "BOX",
         )
+
+    @Test
+    fun `three price decimals keep the unit and round only the amounts`() {
+        val item =
+            CartItem(
+                product = product("90").copy(isExempt = true, taxRate = 0.0, bulkQuantity = 1.0),
+                quantityDecimal = 100.0,
+                unitPriceWithTax = 0.014,
+                priceDecimals = 3,
+            )
+        val result = useCase(input(item)).single()
+
+        assertEquals(0.014, result.itemPrecioSinIva, 0.0)
+        assertEquals(1.40, result.itemTotalSinIva, 0.0)
+        assertEquals(1.40, result.itemTotalConIva, 0.0)
+        assertEquals(1.40, listOf(item).computeFinancialSnapshot().total, 0.0)
+        assertEquals(1.40, CalculateSaleTotalsUseCase()(listOf(result)).subtotalGross, 0.0)
+    }
+
+    @Test
+    fun `three price decimals keep lines and header equal with tax and discount`() {
+        val items =
+            listOf(33.0, 125.5, 1000.0).map { quantity ->
+                CartItem(
+                    product = product("91").copy(isExempt = false, taxRate = 16.0, bulkQuantity = 1.0),
+                    quantityDecimal = quantity,
+                    unitPriceWithTax = 0.016,
+                    discountPercent = 5.0,
+                    priceDecimals = 3,
+                )
+            }
+        val lines = items.flatMap { useCase(input(it)) }
+        val header = items.computeFinancialSnapshot()
+
+        assertEquals(lines.sumOf { it.itemTotalSinIva }, header.subtotalNet, 0.0001)
+        assertEquals(lines.sumOf { it.itemTotalConIva }, header.total, 0.0001)
+    }
+
+    @Test
+    fun `two price decimals still clip the unit as before`() {
+        val item =
+            CartItem(
+                product = product("92").copy(isExempt = true, taxRate = 0.0, bulkQuantity = 1.0),
+                quantityDecimal = 100.0,
+                unitPriceWithTax = 0.014,
+            )
+        assertEquals(1.0, useCase(input(item)).single().itemTotalSinIva, 0.0)
+    }
 }

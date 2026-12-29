@@ -11,6 +11,7 @@ import com.amaxonia.pos.domain.model.ElectronicInvoiceStatus
 import com.amaxonia.pos.domain.model.Transaction
 import com.amaxonia.pos.domain.model.TransactionStatus
 import com.amaxonia.pos.domain.model.electronicinvoice.ElectronicInvoiceResultDto
+import com.amaxonia.pos.domain.model.money.PriceScale
 import com.amaxonia.pos.domain.model.resolveElectronicInvoiceStatus
 import com.amaxonia.pos.domain.model.sales.FacturaDetalleItemDto
 import com.amaxonia.pos.domain.model.sales.FacturaDetalleResponseDto
@@ -83,6 +84,7 @@ class ApiTransactionRepository(
                                         quantity = prod.cantidad.toDoubleOrNull() ?: 1.0,
                                         unitPriceWithoutTax = prod.precioUnitario.toDoubleOrNull() ?: 0.0,
                                         iva = prod.tasaImpuesto?.toDoubleOrNull() ?: 0.0,
+                                        lineAmountWithoutTax = prod.lineAmountForExtendedPrice(),
                                     )
                                 },
                             totalRef = payload.totalDivisa?.toDoubleOrNull(),
@@ -359,4 +361,11 @@ private fun isNetworkError(throwable: Throwable): Boolean {
         cause = cause.cause
     }
     return false
+}
+
+/** Importe sin impuesto de la línea cuando el unitario trae más de 2 decimales (la impresora fiscal no los admite). */
+private fun com.amaxonia.pos.domain.model.sales.ProductoPrintDto.lineAmountForExtendedPrice(): Double? {
+    val hasExtendedPrice = PriceScale.of(precioUnitario.toDoubleOrNull() ?: 0.0) > PriceScale.DEFAULT
+    val tax = impuesto.toBigDecimalOrNull() ?: java.math.BigDecimal.ZERO
+    return total.toBigDecimalOrNull()?.takeIf { hasExtendedPrice }?.let { (it - tax).toDouble() }
 }

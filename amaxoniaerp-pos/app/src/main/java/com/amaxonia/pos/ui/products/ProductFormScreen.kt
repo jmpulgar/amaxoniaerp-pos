@@ -58,12 +58,14 @@ import com.amaxonia.pos.composition.AppGraph
 import com.amaxonia.pos.domain.model.PriceLevel
 import com.amaxonia.pos.domain.model.Product
 import com.amaxonia.pos.domain.repository.Department
+import com.amaxonia.pos.ui.common.LocalPriceDecimals
 import com.amaxonia.pos.ui.common.components.AdaptiveAmountText
 import com.amaxonia.pos.ui.common.components.FormSection
 import com.amaxonia.pos.ui.common.components.PosDropdown
 import com.amaxonia.pos.ui.common.components.PosMoneyInput
 import com.amaxonia.pos.ui.common.components.PosTextInput
 import com.amaxonia.pos.ui.common.injectedViewModel
+import com.amaxonia.pos.ui.common.unitPriceText
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -327,6 +329,7 @@ private fun CostsAndTaxesSection(
     product: Product,
     viewModel: ProductFormViewModel,
 ) {
+    val priceDecimals = LocalPriceDecimals.current
     FormSection(title = "Costos e impuestos") {
         ExemptTaxRow(product, viewModel)
         Text(
@@ -336,19 +339,19 @@ private fun CostsAndTaxesSection(
             color = MaterialTheme.colorScheme.primary,
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            PosMoneyInput("Actual ($)", product.costActual, Modifier.weight(1f), showZero = true) {
+            PosMoneyInput("Actual ($)", product.costActual, Modifier.weight(1f), showZero = true, decimals = priceDecimals) {
                 viewModel.updateField { copy(costActual = it) }
                 viewModel.recalculateAllPrices()
             }
-            PosMoneyInput("Promedio ($)", product.costAverage, Modifier.weight(1f), showZero = true) {
+            PosMoneyInput("Promedio ($)", product.costAverage, Modifier.weight(1f), showZero = true, decimals = priceDecimals) {
                 viewModel.updateField { copy(costAverage = it) }
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            PosMoneyInput("Anterior ($)", product.costPrevious, Modifier.weight(1f), showZero = true) {
+            PosMoneyInput("Anterior ($)", product.costPrevious, Modifier.weight(1f), showZero = true, decimals = priceDecimals) {
                 viewModel.updateField { copy(costPrevious = it) }
             }
-            PosMoneyInput("Procesado ($)", product.costProcessed, Modifier.weight(1f), showZero = true) {
+            PosMoneyInput("Procesado ($)", product.costProcessed, Modifier.weight(1f), showZero = true, decimals = priceDecimals) {
                 viewModel.updateField { copy(costProcessed = it) }
             }
         }
@@ -356,7 +359,7 @@ private fun CostsAndTaxesSection(
             PosMoneyInput("Comisión %", product.commissionPercent, Modifier.weight(1f), showZero = true) {
                 viewModel.updateField { copy(commissionPercent = it) }
             }
-            PosMoneyInput("Costo franco", product.costFranco, Modifier.weight(1f), showZero = true) {
+            PosMoneyInput("Costo franco", product.costFranco, Modifier.weight(1f), showZero = true, decimals = priceDecimals) {
                 viewModel.updateField { copy(costFranco = it) }
             }
         }
@@ -578,7 +581,7 @@ private fun PriceAmount(
     emphasized: Boolean = false,
 ) {
     AdaptiveAmountText(
-        text = String.format(Locale.getDefault(), "%.2f", value),
+        text = unitPriceText(value),
         modifier = modifier,
         baseStyle =
             MaterialTheme.typography.bodyMedium.copy(

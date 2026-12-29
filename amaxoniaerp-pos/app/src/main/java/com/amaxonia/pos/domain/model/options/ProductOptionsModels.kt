@@ -1,7 +1,7 @@
 package com.amaxonia.pos.domain.model.options
 
+import com.amaxonia.pos.domain.model.money.PriceScale
 import kotlinx.serialization.Serializable
-import java.util.Locale
 
 @Serializable
 data class SelectedOption(
@@ -26,7 +26,7 @@ data class ProductComposition(
 ) {
     val summaryText: String
         get() = opciones.joinToString(separator = ", ") { opt ->
-            val extraText = if (opt.precio > 0) " (+$${String.format(Locale.US, "%.2f", opt.precio)})" else ""
+            val extraText = if (opt.precio > 0) " (+$${PriceScale.format(opt.precio, PriceScale.of(opt.precio))})" else ""
             val timesText = if (opt.veces > 1) "${opt.veces}x " else ""
             "$timesText${opt.nombre}$extraText"
         }

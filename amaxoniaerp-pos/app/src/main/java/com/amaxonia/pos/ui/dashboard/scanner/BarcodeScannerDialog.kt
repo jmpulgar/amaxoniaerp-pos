@@ -106,6 +106,8 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import coil.compose.AsyncImage
+import com.amaxonia.pos.domain.model.money.PriceScale
+import com.amaxonia.pos.ui.common.LocalPriceDecimals
 import com.amaxonia.pos.ui.dashboard.BarcodeScanFeedback
 import com.amaxonia.pos.ui.theme.OnlineGreen
 import com.amaxonia.pos.ui.theme.PosPalette
@@ -667,7 +669,7 @@ private fun ScanFeedbackCard(feedback: BarcodeScanFeedback) {
                 Spacer(modifier = Modifier.width(8.dp))
                 Column(horizontalAlignment = Alignment.End) {
                     Text(
-                        text = formatMoney(product.price),
+                        text = formatMoney(product.price, LocalPriceDecimals.current),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.ExtraBold,
                         color = MaterialTheme.colorScheme.primary,
@@ -779,7 +781,10 @@ private fun ScannerCartBar(
     }
 }
 
-private fun formatMoney(value: Double): String = "$" + String.format(Locale.US, "%,.2f", value)
+private fun formatMoney(
+    value: Double,
+    decimals: Int = PriceScale.DEFAULT,
+): String = "$" + String.format(Locale.US, "%,.${decimals}f", value)
 
 private val WINDOW_LIFT = 48.dp
 private val WINDOW_RADIUS = 20.dp

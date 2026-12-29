@@ -95,6 +95,6 @@ class LoadPedidoIntoCartUseCase(
         BigDecimal
             .valueOf(line.precioSinIva)
             .multiply(BigDecimal.ONE + BigDecimal.valueOf(line.porcentajeIva).movePointLeft(2))
-            .setScale(2, RoundingMode.HALF_UP)
+            .setScale(cart.priceDecimals, RoundingMode.HALF_UP)
             .toDouble()
 }

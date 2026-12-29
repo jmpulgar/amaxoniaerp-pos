@@ -9,6 +9,7 @@ import com.amaxonia.pos.domain.model.Promocion
 import com.amaxonia.pos.domain.model.SaleFinancialSnapshot
 import com.amaxonia.pos.domain.model.codTipoPrecioToLabel
 import com.amaxonia.pos.domain.model.computeFinancialSnapshot
+import com.amaxonia.pos.domain.model.money.PriceScale
 import com.amaxonia.pos.domain.model.options.ProductComposition
 import com.amaxonia.pos.domain.model.pedidos.LinkedPedido
 import com.amaxonia.pos.domain.model.seller.Seller
@@ -19,7 +20,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
 /** In-memory cart state exposed through stable domain models. */
-class CartRepository {
+class CartRepository(
+    /** Decimales del precio unitario de la empresa (caja activa). */
+    private val priceDecimalsProvider: () -> Int = { PriceScale.DEFAULT },
+) {
     private companion object {
         /** Conversión porcentaje → fracción para impuestos, y rango válido de descuento. */
         const val PERCENT_DIVISOR = 100.0
@@ -101,7 +105,13 @@ class CartRepository {
         _financialSnapshot.value = snapshot
     }
 
+    val priceDecimals: Int get() = PriceScale.normalize(priceDecimalsProvider())
+
     internal fun invalidateFinancialSnapshot() {
+        val decimals = priceDecimals
+        if (cartItemsState.value.any { it.priceDecimals != decimals }) {
+            cartItemsState.update { items -> items.map { it.copy(priceDecimals = decimals) } }
+        }
         val items = cartItemsState.value
         _financialSnapshot.value = if (items.isEmpty()) null else items.computeFinancialSnapshot()
         clearCheckoutCorrelationId()

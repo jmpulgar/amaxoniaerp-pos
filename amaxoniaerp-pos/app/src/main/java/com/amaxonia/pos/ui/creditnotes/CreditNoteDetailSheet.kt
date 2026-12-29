@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.sp
 import com.amaxonia.pos.domain.model.creditnote.CreditNoteDetailDto
 import com.amaxonia.pos.domain.model.creditnote.CreditNoteDetailLineDto
 import com.amaxonia.pos.domain.model.creditnote.CreditNoteFiscalStatusDto
+import com.amaxonia.pos.domain.model.money.PriceScale
 import com.amaxonia.pos.ui.common.components.AdaptiveAmountOptions
 import com.amaxonia.pos.ui.common.components.AdaptiveAmountText
 import com.amaxonia.pos.ui.theme.PosPalette
@@ -379,8 +380,9 @@ private fun CreditNoteProductLineRow(
                 options = AdaptiveAmountOptions(minFontSizeSp = 11f),
             )
             if (line.cantidad > 1.0) {
+                val unitPrice = PriceScale.format(line.precioSinIva, PriceScale.of(line.precioSinIva), java.util.Locale.getDefault())
                 Text(
-                    text = "c/u $currencySymbol ${formatAmount(line.precioSinIva)}",
+                    text = "c/u $currencySymbol $unitPrice",
                     fontSize = 11.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

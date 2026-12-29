@@ -75,6 +75,52 @@ class TheFactoryFiscalCommandBuilderTest {
     }
 
     @Test
+    fun `linea que no cuadra con el unitario a 2 decimales se imprime como 1 por importe`() {
+        val item =
+            TransactionFiscalItem(
+                description = "Clavo de olor",
+                quantity = 100.0,
+                unitPriceWithoutTax = 4.219,
+                iva = 0.0,
+                lineAmountWithoutTax = 421.92,
+            )
+        assertEquals(" 000004219200001000100 X CLAVO DE OLOR", fiscalLine(item))
+    }
+
+    @Test
+    fun `linea que cuadra con el unitario a 2 decimales conserva cantidad y precio`() {
+        val item =
+            TransactionFiscalItem(
+                description = "Producto Uno",
+                quantity = 2.0,
+                unitPriceWithoutTax = 10.0,
+                iva = 16.0,
+                lineAmountWithoutTax = 20.0,
+            )
+        assertEquals("!000000100000002000PRODUCTO UNO", fiscalLine(item))
+        assertEquals(fiscalLine(item.copy(lineAmountWithoutTax = null)), fiscalLine(item))
+    }
+
+    @Test
+    fun `nota de credito con unitario de 3 decimales se imprime como 1 por importe`() {
+        val line =
+            CreditNoteFiscalLineDto(
+                description = "Clavo de olor",
+                quantity = 100.0,
+                unitPriceWithoutTax = 4.219,
+                totalWithTax = 421.92,
+                taxRate = 0.0,
+            )
+        val commands = builder.buildCreditNoteCommands(creditNote(lines = listOf(line)), printerSerial = "SER")
+        assertEquals("d0000004219200001000100 X CLAVO DE OLOR", commands.single { it.startsWith("d") })
+    }
+
+    private fun fiscalLine(item: TransactionFiscalItem): String =
+        builder
+            .buildFiscalCommands(transaction(invoiceNumber = "F-1", formaPago = "Efectivo", fiscalItems = listOf(item)), "AMAXONIA")
+            .let { commands -> commands[commands.indexOf("3") - 1] }
+
+    @Test
     fun `buildFiscalCommands sin items usa monto global con cantidad 1`() {
         val transaction = transaction(invoiceNumber = "F-1", formaPago = "Credito", fiscalItems = emptyList())
 

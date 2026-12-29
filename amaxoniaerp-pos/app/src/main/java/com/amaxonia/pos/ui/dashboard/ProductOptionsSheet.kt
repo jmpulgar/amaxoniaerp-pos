@@ -68,9 +68,12 @@ import com.amaxonia.pos.domain.model.options.ProductComposition
 import com.amaxonia.pos.domain.model.options.ProductOptionGroup
 import com.amaxonia.pos.domain.model.options.ProductOptionItem
 import com.amaxonia.pos.domain.model.options.SelectedOption
+import com.amaxonia.pos.ui.common.LocalPriceDecimals
 import com.amaxonia.pos.ui.common.components.PosGradientButton
+import com.amaxonia.pos.ui.common.unitPriceText
 import com.amaxonia.pos.ui.theme.PosPalette
 import java.util.Locale
+import kotlin.math.pow
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -111,6 +114,8 @@ fun ProductOptionsSheet(
 
     val unsatisfiedGroup = groups.firstOrNull { !it.isIncluded && !isGroupSatisfied(it) }
     val isValid = unsatisfiedGroup == null
+
+    val priceDecimals = LocalPriceDecimals.current
 
     // Calcular precio de extras
     var extraConIvaTotal = 0.0
@@ -270,7 +275,7 @@ fun ProductOptionsSheet(
                                         idItem = option.idItem,
                                         codItem = option.codItem,
                                         nombre = option.nombre,
-                                        precio = Math.round(option.precioExtra * times * 100.0) / 100.0,
+                                        precio = roundPrice(option.precioExtra * times, priceDecimals),
                                         cantidad = option.cantidad * times,
                                         veces = times,
                                     ),
@@ -282,14 +287,25 @@ fun ProductOptionsSheet(
                         ProductComposition(
                             idCombo = product.sourceProduct?.idCombo.orEmpty(),
                             opciones = selectedList,
-                            extraConIva = Math.round(extraConIvaTotal * 100.0) / 100.0,
-                            extraSinIva = Math.round(extraSinIvaTotal * 10000.0) / 10000.0,
+                            extraConIva = roundPrice(extraConIvaTotal, priceDecimals),
+                            extraSinIva = roundPrice(extraSinIvaTotal, maxOf(EXTRA_WITHOUT_TAX_DECIMALS, priceDecimals)),
                         )
                     onConfirm(quantity, composition)
                 },
             )
         }
     }
+}
+
+private const val EXTRA_WITHOUT_TAX_DECIMALS = 4
+private const val DECIMAL_BASE = 10.0
+
+private fun roundPrice(
+    value: Double,
+    decimals: Int,
+): Double {
+    val factor = DECIMAL_BASE.pow(decimals)
+    return Math.round(value * factor) / factor
 }
 
 private fun toggleOptionSelection(
@@ -413,7 +429,7 @@ private fun ProductOptionsHeader(
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = "Precio base: $${String.format(Locale.US, "%.2f", product.price)}",
+                text = "Precio base: $${unitPriceText(product.price, Locale.US)}",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -709,7 +725,7 @@ private fun OptionItemCard(
                     color = MaterialTheme.colorScheme.surfaceVariant,
                 ) {
                     Text(
-                        text = "+$${String.format(Locale.US, "%.2f", option.precioExtra)}",
+                        text = "+$${unitPriceText(option.precioExtra, Locale.US)}",
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.primary,

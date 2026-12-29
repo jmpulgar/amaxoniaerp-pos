@@ -68,6 +68,7 @@ internal data class FixtureOptions(
     val cajaIdSucursal: Int? = 1,
     val codAlmacen: Int? = 1,
     val currency: CurrencyConfig? = null,
+    val priceDecimals: Int = 2,
     val includeClient: Boolean = true,
     val includeProduct: Boolean = true,
     val includeCaja: Boolean = true,
@@ -386,6 +387,7 @@ internal class FakeCajaRepository(
                     idSucursal = options.cajaIdSucursal,
                     codAlmacen = options.codAlmacen,
                     currency = options.currency,
+                    decimalesPrecio = options.priceDecimals,
                     serieCaja = "A",
                 )
             } else {

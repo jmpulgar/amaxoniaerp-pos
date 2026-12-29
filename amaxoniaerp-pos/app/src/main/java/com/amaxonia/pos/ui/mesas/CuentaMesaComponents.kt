@@ -73,6 +73,7 @@ import com.amaxonia.pos.ui.common.components.PosFeedbackCard
 import com.amaxonia.pos.ui.common.components.PosStatusBadge
 import com.amaxonia.pos.ui.common.components.PosVisualAction
 import com.amaxonia.pos.ui.common.components.PosVisualTone
+import com.amaxonia.pos.ui.common.unitPriceText
 import java.util.Locale
 
 /** Selector principal de modo: Cuenta Completa vs Dividir Cuenta */
@@ -401,7 +402,7 @@ fun CuentaConsumoResumen(
                             if (pedido.itemCantidad > 0) {
                                 val unitPrice = pedido.itemTotalConIva / pedido.itemCantidad
                                 Text(
-                                    text = "c/u ${formatMoney(unitPrice)}",
+                                    text = "c/u $ ${unitPriceText(unitPrice, Locale.US)}",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -491,7 +492,7 @@ fun SplitProductInteractiveCard(
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        text = "Disponible: ${formatQuantity(disponible)} · c/u ${formatMoney(unitPrice)}",
+                        text = "Disponible: ${formatQuantity(disponible)} · c/u $ ${unitPriceText(unitPrice, Locale.US)}",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

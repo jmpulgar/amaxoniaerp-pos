@@ -1,5 +1,7 @@
 package com.amaxonia.pos.domain.model
 
+import com.amaxonia.pos.domain.model.money.Money
+import com.amaxonia.pos.domain.model.money.PriceScale
 import com.amaxonia.pos.domain.model.options.ProductComposition
 import kotlinx.serialization.Serializable
 
@@ -38,7 +40,18 @@ data class CartItem(
     val selectedPriceLabel: String = "A",
     val isManualPrice: Boolean = false,
     val composition: ProductComposition? = null,
+    /** Decimales del precio unitario de la empresa; los asigna el carrito. */
+    val priceDecimals: Int = PriceScale.DEFAULT,
 ) {
+    /**
+     * Con más de 2 decimales las cantidades son grandes (gramos) y recortar tarde descuadra: el
+     * unitario se redondea a su escala y cada importe a centavos, igual que `BuildSaleItemsUseCase`.
+     * Con 2 se conserva el cálculo histórico, que solo redondea al totalizar.
+     */
+    private val hasExtendedPrice: Boolean get() = priceDecimals > PriceScale.DEFAULT
+
+    private fun amount(value: Double): Double = if (hasExtendedPrice) Money.fromDouble(value).toDouble() else value
+
     val isPromotionLine: Boolean get() = !promocionId.isNullOrBlank()
     val hasComposition: Boolean get() = composition != null && composition.opciones.isNotEmpty()
 
@@ -61,19 +74,22 @@ data class CartItem(
         get() = if (itemUnitPackage == "EMPAQUE") product.packageLabel else "UNIDAD"
 
     val unitPriceWithoutTax: Double
-        get() = if (taxRate <= 0.0) unitPriceWithTax else unitPriceWithTax / (1.0 + (taxRate / 100.0))
+        get() {
+            if (hasExtendedPrice) return SaleLineMath.unitWithoutTax(unitPriceWithTax, taxRate, priceDecimals).toDouble()
+            return if (taxRate <= 0.0) unitPriceWithTax else unitPriceWithTax / (1.0 + (taxRate / 100.0))
+        }
 
     val subtotalWithoutTax: Double
-        get() = unitPriceWithoutTax * quantityDecimal
+        get() = amount(unitPriceWithoutTax * quantityDecimal)
 
     val discountAmountWithoutTax: Double
-        get() = subtotalWithoutTax * (discountPercent.coerceIn(0.0, 100.0) / 100.0)
+        get() = amount(subtotalWithoutTax * (discountPercent.coerceIn(0.0, 100.0) / 100.0))
 
     val totalWithoutTax: Double
-        get() = (subtotalWithoutTax - discountAmountWithoutTax).coerceAtLeast(0.0)
+        get() = amount((subtotalWithoutTax - discountAmountWithoutTax).coerceAtLeast(0.0))
 
     val totalWithTax: Double
-        get() = if (taxRate <= 0.0) totalWithoutTax else totalWithoutTax * (1.0 + (taxRate / 100.0))
+        get() = if (taxRate <= 0.0) totalWithoutTax else amount(totalWithoutTax * (1.0 + (taxRate / 100.0)))
 
     val total: Double
         get() = totalWithTax

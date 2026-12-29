@@ -330,6 +330,37 @@ class ExecutePaymentFlowUseCaseTest {
         }
 
     @Test
+    fun `Venezuela with three price decimals prints the line amount at the rate`() =
+        runTest {
+            val currency = CurrencyConfig("SI", 301.37, 7, 14, "Bs", 15, "$")
+            val item =
+                SaleItemDto(
+                    idItem = 42,
+                    itemAlmacen = 1,
+                    itemDescripcion = "Clavo",
+                    itemCantidad = 100.0,
+                    itemPrecioSinIva = 0.014,
+                    itemPIva = 0.0,
+                    itemTotalSinIva = 1.40,
+                    itemTotalConIva = 1.40,
+                    itemCantidadTotal = 100.0,
+                )
+
+            suspend fun fiscalLine(decimals: Int) =
+                fixture(FixtureOptions(isOnline = true, currency = currency, priceDecimals = decimals)).run {
+                    useCase(input(countryCode = "VE", amount = 1.40, saleItemsOverride = listOf(item))) {}
+                    transactions.saved!!.fiscalItems.single()
+                }
+
+            val extended = fiscalLine(decimals = 3)
+            assertEquals(4.219, extended.unitPriceWithoutTax, 0.0)
+            assertEquals(421.92, extended.lineAmountWithoutTax!!, 0.0)
+            val standard = fiscalLine(decimals = 2)
+            assertEquals(4.22, standard.unitPriceWithoutTax, 0.0)
+            assertEquals(null, standard.lineAmountWithoutTax)
+        }
+
+    @Test
     fun `mixed payment request preserves cash received change grouping and labels`() =
         runTest {
             val fixture = fixture(FixtureOptions(isOnline = true))

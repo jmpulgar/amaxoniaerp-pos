@@ -7,6 +7,7 @@ import com.amaxonia.pos.domain.model.TransactionPaymentMethod
 import com.amaxonia.pos.domain.model.caja.Caja
 import com.amaxonia.pos.domain.model.caja.CajaSecuencia
 import com.amaxonia.pos.domain.model.money.Money
+import com.amaxonia.pos.domain.model.money.PriceScale
 import com.amaxonia.pos.domain.model.sales.ProcessSaleRequestDto
 import com.amaxonia.pos.domain.model.sales.SaleCurrencyDto
 import com.amaxonia.pos.domain.model.sales.SaleInvoiceDto
@@ -95,6 +96,7 @@ internal data class PreparedSaleFinancials(
     val total: Double,
     val exchangeRate: Double,
     val isMultiCurrency: Boolean,
+    val priceDecimals: Int = PriceScale.DEFAULT,
 )
 
 internal class PrepareSaleUseCase(
@@ -276,7 +278,7 @@ internal class AssemblePreparedSaleUseCase(
                     methodsLabel = paymentMethodsLabel(payments, input.availableMethods),
                     selectedMethods = input.paymentDetails.transactionMethods,
                 ),
-            financials = PreparedSaleFinancials(totals.total, configuration.rate, configuration.isMultiCurrency),
+            financials = PreparedSaleFinancials(totals.total, configuration.rate, configuration.isMultiCurrency, base.caja.priceDecimals),
             // Propagate the durable carry-over id (auditoría ítem 1) so a
             // retry after a timeout/crash reuses the same idFactura and the
             // backend dedup kicks in. null for brand-new operations.

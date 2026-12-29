@@ -5,6 +5,9 @@ import com.amaxonia.pos.domain.model.TransactionFiscalItem
 import com.amaxonia.pos.domain.model.TransactionPaymentMethod
 import com.amaxonia.pos.domain.model.creditnote.CreditNoteFiscalDocumentDto
 import com.amaxonia.pos.domain.model.creditnote.CreditNoteFiscalLineDto
+import com.amaxonia.pos.domain.model.money.PriceScale
+import java.math.BigDecimal
+import java.math.RoundingMode
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import kotlin.math.abs
@@ -182,10 +185,50 @@ class TheFactoryFiscalCommandBuilder {
 
     private fun buildFiscalItemLine(item: TransactionFiscalItem): String {
         val taxPrefix = resolveFiscalTaxPrefix(item.iva)
-        val priceField = formatPrinterPrice(item.unitPriceWithoutTax.coerceAtLeast(MIN_PRINTABLE_AMOUNT))
-        val quantityField = formatPrinterQty(item.quantity)
-        val description = sanitizeText(item.description, maxLength = DESCRIPTION_MAX_LENGTH).ifBlank { "ITEM" }
+        val line = printableLine(item.quantity, item.unitPriceWithoutTax, item.lineAmountWithoutTax)
+        val priceField = formatPrinterPrice(line.unitPrice.coerceAtLeast(MIN_PRINTABLE_AMOUNT))
+        val quantityField = formatPrinterQty(line.quantity)
+        val description = describeLine(line, item.description, blankDescription = "ITEM")
         return "$taxPrefix$priceField$quantityField$description"
+    }
+
+    private class PrintableLine(
+        val quantity: Double,
+        val unitPrice: Double,
+        /** Cantidad real cuando la línea se imprime como 1 × importe. */
+        val groupedQuantity: Double? = null,
+    )
+
+    /**
+     * La impresora solo admite unitarios de 2 decimales y calcula ella el importe. Si con el unitario
+     * redondeado no llega a [lineAmount], se imprime 1 × importe y la cantidad va en la descripción.
+     */
+    private fun printableLine(
+        quantity: Double,
+        unitPrice: Double,
+        lineAmount: Double?,
+    ): PrintableLine {
+        if (lineAmount == null) return PrintableLine(quantity, unitPrice)
+        val printedUnit = BigDecimal.valueOf(unitPrice).setScale(PRINTER_DECIMALS, RoundingMode.HALF_UP)
+        val printedAmount = printedUnit.multiply(BigDecimal.valueOf(quantity)).setScale(PRINTER_DECIMALS, RoundingMode.HALF_UP)
+        val amount = BigDecimal.valueOf(lineAmount).setScale(PRINTER_DECIMALS, RoundingMode.HALF_UP)
+        return if (printedAmount.compareTo(amount) == 0) {
+            PrintableLine(quantity, unitPrice)
+        } else {
+            PrintableLine(quantity = 1.0, unitPrice = amount.toDouble(), groupedQuantity = quantity)
+        }
+    }
+
+    private fun describeLine(
+        line: PrintableLine,
+        description: String,
+        blankDescription: String,
+    ): String {
+        val prefix =
+            line.groupedQuantity
+                ?.let { "${BigDecimal.valueOf(it).stripTrailingZeros().toPlainString()} X " }
+                .orEmpty()
+        return prefix + sanitizeText(description, maxLength = DESCRIPTION_MAX_LENGTH - prefix.length).ifBlank { blankDescription }
     }
 
     private fun resolveFiscalTaxPrefix(iva: Double): Char {
@@ -211,9 +254,13 @@ class TheFactoryFiscalCommandBuilder {
                 val taxDivisor = 1 + (line.taxRate.coerceAtLeast(0.0) / PERCENT_DIVISOR)
                 (line.totalWithTax / taxDivisor / quantity).coerceAtLeast(MIN_PRINTABLE_AMOUNT)
             }
-        val priceField = formatPrinterPrice(unitAmount)
-        val quantityField = formatPrinterQty(quantity)
-        val description = sanitizeText(line.description, maxLength = DESCRIPTION_MAX_LENGTH).ifBlank { "DEVOLUCION" }
+        val lineAmount =
+            (line.totalWithTax / (1 + line.taxRate.coerceAtLeast(0.0) / PERCENT_DIVISOR))
+                .takeIf { it > 0.0 && line.unitPriceWithoutTax > 0.0 && PriceScale.of(line.unitPriceWithoutTax) > PRINTER_DECIMALS }
+        val printable = printableLine(quantity, unitAmount, lineAmount)
+        val priceField = formatPrinterPrice(printable.unitPrice)
+        val quantityField = formatPrinterQty(printable.quantity)
+        val description = describeLine(printable, line.description, blankDescription = "DEVOLUCION")
         return "d$taxCode$priceField$quantityField$description"
     }
 
@@ -305,6 +352,7 @@ class TheFactoryFiscalCommandBuilder {
         const val TAX_RATE_TOLERANCE = 0.01
         const val PERCENT_DIVISOR = 100.0
         const val PRICE_SCALE = 100
+        const val PRINTER_DECIMALS = 2
         const val PRICE_FIELD_LENGTH = 10
         const val QUANTITY_SCALE = 1000
         const val QUANTITY_FIELD_LENGTH = 8

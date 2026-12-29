@@ -33,6 +33,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.amaxonia.pos.domain.model.money.PriceScale
 import com.amaxonia.pos.ui.theme.PosPalette
 
 @Composable
@@ -222,12 +223,13 @@ fun PosMoneyInput(
     value: Double,
     modifier: Modifier = Modifier,
     showZero: Boolean = false,
+    decimals: Int = PriceScale.DEFAULT,
     onValueChange: (Double) -> Unit,
 ) {
     Column(modifier = modifier.padding(vertical = 6.dp)) {
         Text(label, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Medium)
         OutlinedTextField(
-            value = if (value == 0.0 && !showZero) "" else String.format(java.util.Locale.getDefault(), "%.2f", value),
+            value = if (value == 0.0 && !showZero) "" else PriceScale.format(value, decimals, java.util.Locale.getDefault()),
             onValueChange = { onValueChange(it.toDoubleOrNull() ?: 0.0) },
             modifier = Modifier.fillMaxWidth().height(50.dp),
             shape = RoundedCornerShape(8.dp),
