@@ -1,6 +1,7 @@
 package com.amaxoniaerp.features.kiosk.application
 
 import com.amaxoniaerp.core.time.BusinessClock
+import com.amaxoniaerp.features.kiosk.application.dispatch.KioskPostSale
 import com.amaxoniaerp.features.kiosk.data.KioskOrderRepository
 import com.amaxoniaerp.features.kiosk.data.fiscal.KioskFiscalRepository
 import com.amaxoniaerp.features.kiosk.domain.KioskOrderEstado
@@ -33,6 +34,7 @@ class KioskFiscalService(
     private val fiscalRepository: KioskFiscalRepository,
     private val flow: FlowFiscalGateway,
     private val epochSeconds: () -> Long = { Instant.now().epochSecond },
+    private val postSale: KioskPostSale? = null,
 ) {
     private val random = SecureRandom()
 
@@ -60,6 +62,7 @@ class KioskFiscalService(
             val (database, order) = requireInvoicedOrder(kioskContext, orderId)
             val ticket = issueTicket(database, kioskContext, order)
             val confirmation = flow.confirm(ticket, request.answer, request.fiscalNumber?.trim()?.ifEmpty { null })
+            if (confirmation.fiscalNumber != null) order.idFactura?.let { postSale?.invoicePrinted(database, kioskContext, it) }
             KioskFiscalConfirmResponse(
                 orderNumber = order.codigoPedido,
                 fiscalNumber = confirmation.fiscalNumber,

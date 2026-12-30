@@ -7,6 +7,7 @@ import com.amaxoniaerp.features.facturas.data.FacturasFilter
 import com.amaxoniaerp.features.facturas.data.FacturasRepository
 import com.amaxoniaerp.features.facturas.domain.ConfirmFacturaFiscalRequest
 import com.amaxoniaerp.features.facturas.domain.FacturasListResponse
+import com.amaxoniaerp.features.posventa.application.InvoiceMailer
 import io.ktor.http.ContentDisposition
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
@@ -32,8 +33,9 @@ private const val MAX_PAGE_LIMIT = 1_000
 fun Route.facturasRoutes(
     facturasRepository: FacturasRepository,
     panamaInvoiceProcessor: PanamaInvoiceProcessor,
+    invoiceMailer: InvoiceMailer,
 ) {
-    val handlers = FacturasHandlers(facturasRepository, panamaInvoiceProcessor)
+    val handlers = FacturasHandlers(facturasRepository, panamaInvoiceProcessor, invoiceMailer)
 
     authenticate {
         route("/facturas") {
@@ -58,6 +60,7 @@ fun Route.facturasRoutes(
 internal class FacturasHandlers(
     private val facturasRepository: FacturasRepository,
     private val panamaInvoiceProcessor: PanamaInvoiceProcessor,
+    private val invoiceMailer: InvoiceMailer,
 ) {
     suspend fun listar(call: ApplicationCall) =
         run {
@@ -174,6 +177,7 @@ internal class FacturasHandlers(
             val companyDb = ctx.connectDatabase()
             try {
                 val response = facturasRepository.confirmFiscal(companyDb, ctx.countryCode, facturaId, request)
+                invoiceMailer.send(companyDb, ctx.adminDb, facturaId)
                 call.respond(response)
             } catch (e: NoSuchElementException) {
                 call.respond(HttpStatusCode.NotFound, mapOf("error" to (e.message ?: "Factura no encontrada")))

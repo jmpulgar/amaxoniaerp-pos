@@ -15,6 +15,7 @@ import com.amaxoniaerp.features.kiosk.application.KioskYappyService
 import com.amaxoniaerp.features.kiosk.application.PlaceKioskOrderService
 import com.amaxoniaerp.features.kiosk.application.UnlockRateLimiter
 import com.amaxoniaerp.features.kiosk.application.YappySessionManager
+import com.amaxoniaerp.features.kiosk.application.dispatch.KioskPostSale
 import com.amaxoniaerp.features.kiosk.data.KioskCajaRepository
 import com.amaxoniaerp.features.kiosk.data.KioskCardTerminalRepository
 import com.amaxoniaerp.features.kiosk.data.KioskCatalogRepository
@@ -34,6 +35,10 @@ import com.amaxoniaerp.features.kiosk.domain.yappy.YappyQrType
 import com.amaxoniaerp.features.mesas.data.CuentaMesaRepository
 import com.amaxoniaerp.features.mesas.data.PedidoMesaRepository
 import com.amaxoniaerp.features.mesas.data.SesionMesaRepository
+import com.amaxoniaerp.features.posventa.application.InvoiceMailer
+import com.amaxoniaerp.features.posventa.data.FlowPostSaleClient
+import com.amaxoniaerp.features.posventa.data.PostSaleTicketRepository
+import com.amaxoniaerp.features.posventa.domain.PostSaleGateway
 import com.amaxoniaerp.features.sales.application.ProcessSaleUseCase
 import com.amaxoniaerp.features.sales.data.ProcessSaleTransactionalRepository
 import com.amaxoniaerp.loadConfigValue
@@ -44,6 +49,10 @@ import io.ktor.client.engine.cio.CIO
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.server.application.Application
 import io.ktor.server.application.ApplicationStopped
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 
 /**
  * Construye el grafo completo de dependencias con constructor DI manual. El
@@ -72,6 +81,9 @@ fun buildAppDependencies(application: Application): AppDependencies {
     val flowHttpClient = buildPrivateHttpClient()
     application.environment.monitor.subscribe(ApplicationStopped) { flowHttpClient.close() }
     val flowBaseUrl = application.loadConfigValue("FLOW_BASE_URL", "flow.baseUrl", dotenv).orEmpty()
+    val postSaleScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    application.environment.monitor.subscribe(ApplicationStopped) { postSaleScope.cancel() }
+    val postSale = PostSaleDependencies(FlowPostSaleClient(flowHttpClient, flowBaseUrl), postSaleScope)
     val kiosk =
         buildKioskDependencies(
             cajaRepository = caja.cajaRepository,
@@ -80,6 +92,7 @@ fun buildAppDependencies(application: Application): AppDependencies {
             yappyGateway = YappyClient(yappyHttpClient),
             yappyQrType = yappyQrType,
             flowFiscalGateway = FlowFiscalClient(flowHttpClient, flowBaseUrl),
+            postSale = postSale,
         )
     val clients =
         ClientDependencies(
@@ -99,8 +112,18 @@ fun buildAppDependencies(application: Application): AppDependencies {
         fiscal = FiscalDependencies(feDependencies, creditNoteDependencies),
         kiosk = kiosk,
         clients = clients,
+        invoiceMailer = postSale.mailer,
         routingConfig = routingConfig,
     )
+}
+
+/** Lo que Flow hace después de una venta (comandas y correo), compartido por el POS y el kiosco. */
+private class PostSaleDependencies(
+    val gateway: PostSaleGateway,
+    val scope: CoroutineScope,
+) {
+    val tickets = PostSaleTicketRepository()
+    val mailer = InvoiceMailer(tickets, gateway, scope)
 }
 
 private fun buildCajaDependencies(): CajaDependencies =
@@ -129,6 +152,7 @@ private fun buildKioskDependencies(
     yappyGateway: YappyGateway,
     yappyQrType: YappyQrType,
     flowFiscalGateway: FlowFiscalGateway,
+    postSale: PostSaleDependencies,
 ): KioskDependencies {
     val databaseResolver = { countryCode: String, companyDb: String -> DatabaseManager.connectToCompanyDb(countryCode, companyDb) }
     // Un solo inspector de esquema: cachea por empresa qué tablas/columnas opcionales existen.
@@ -144,11 +168,15 @@ private fun buildKioskDependencies(
             sessionManager = YappySessionManager(yappyGateway),
             defaultQrType = yappyQrType,
         )
+    val fiscalRepository = KioskFiscalRepository(schemaInspector)
+    val kioskPostSale =
+        KioskPostSale(postSale.tickets, postSale.gateway, postSale.mailer, fiscalRepository, postSale.scope)
     val placeKioskOrderService =
         PlaceKioskOrderService(
             kioskOrderRepository = kioskOrderRepository,
             cajaSessionWorkflow = cajaSession,
             processSaleUseCase = processSaleUseCase,
+            postSale = kioskPostSale,
             yappyPaymentVerifier = kioskYappyService,
             kioskSettingsRepository = settingsRepository,
             cardTerminalRepository = KioskCardTerminalRepository(schemaInspector),
@@ -170,8 +198,9 @@ private fun buildKioskDependencies(
         KioskFiscalService(
             databaseResolver = databaseResolver,
             orderRepository = kioskOrderRepository,
-            fiscalRepository = KioskFiscalRepository(schemaInspector),
+            fiscalRepository = fiscalRepository,
             flow = flowFiscalGateway,
+            postSale = kioskPostSale,
         )
     return KioskDependencies(kioskService, kioskFiscalService)
 }

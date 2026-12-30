@@ -17,6 +17,26 @@ _Nada todavía._
 
 ---
 
+## [0.0.16] — 2026-12-30
+
+Comandas impresas en la cocina del local.
+
+| Dato | Valor |
+|---|---|
+| `versionCode` | 16 |
+| Variante | `flowerpProdRelease` |
+| APK | `app/build/outputs/apk/flowerpProd/release/app-flow-kiosko-v0.0.16.apk` |
+| SHA-256 | `AB6528891EC82F66403348455C19E95B95315A2ACAB7A1FC8F71F73F943A940D` |
+
+### Agregado
+- Comandas impresas: al registrar un cobro, el kiosco imprime en la red del local las comandas que devuelve `POST /pay` (`kitchenTickets`), una por estación. Si la impresora no contesta se reintenta cada 15 s durante media hora sin detener al cliente.
+
+### Requisitos
+- Administrativo: migración `2026-12-30-KIOSCO-COMANDAS-Y-CORREO.sql` y `app/api/posventa.php`.
+- Backend con el módulo `posventa`. Con un backend anterior no llegan comandas y el kiosco funciona igual que antes.
+
+---
+
 ## [0.0.15] — 2026-12-28
 
 Precios con los decimales configurados en la empresa.

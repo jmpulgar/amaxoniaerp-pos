@@ -99,6 +99,30 @@ class CheckoutOrderUseCaseTest {
         }
 
     @Test
+    fun `every registered sale hands its kitchen tickets over, also when it is registered later`() =
+        runTest {
+            val withTicket =
+                payResponseJson.trimEnd().dropLast(1) +
+                    ""","kitchenTickets":[{"station":"BAR","host":"10.0.0.9","port":9100,"data":"G0A="}]}"""
+            var online = false
+            val api = RecordingApi { if (online) json(withTicket) else json("{}", HttpStatusCode.GatewayTimeout) }
+            val kitchen = mutableListOf<String>()
+            val useCase =
+                CheckoutOrderUseCase(api.client, FakePaymentTerminal(), fakeDao, onRegistered = { response ->
+                    kitchen += response.kitchenTickets.map { it.host }
+                })
+
+            useCase.payWithCard(quote)
+            assertTrue("not registered yet", kitchen.isEmpty())
+
+            online = true
+            useCase.syncPendingPayments()
+            useCase.payWithCard(quote)
+            useCase.registerManualCardPayment(quote, KioskCardOption(id = 1, name = "VISA"))
+            assertEquals(List(3) { "10.0.0.9" }, kitchen)
+        }
+
+    @Test
     fun `terminal declined payment terminates flow without calling backend pay`() =
         runTest {
             val api = happyApi()

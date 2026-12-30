@@ -3,6 +3,7 @@ package com.amaxoniaerp.features.kiosk.route
 import com.amaxoniaerp.features.kiosk.application.KioskFiscalService
 import com.amaxoniaerp.features.kiosk.application.KioskService
 import com.amaxoniaerp.features.kiosk.application.UnlockRateLimiter
+import com.amaxoniaerp.features.kiosk.application.dispatch.KioskPostSale
 import com.amaxoniaerp.features.kiosk.data.KioskOrderRepository
 import com.amaxoniaerp.features.kiosk.data.fiscal.KioskFiscalRepository
 import com.amaxoniaerp.features.kiosk.domain.KioskConfigResponse
@@ -20,6 +21,13 @@ import com.amaxoniaerp.features.kiosk.domain.fiscal.KioskFiscalJobResponse
 import com.amaxoniaerp.features.kiosk.domain.fiscal.KioskFiscalPendingDto
 import com.amaxoniaerp.features.kiosk.route.KioskTestSupport.kioskClient
 import com.amaxoniaerp.features.kiosk.route.KioskTestSupport.kioskHeaders
+import com.amaxoniaerp.features.posventa.application.InvoiceMailer
+import com.amaxoniaerp.features.posventa.data.PostSaleTicketRepository
+import com.amaxoniaerp.features.posventa.data.PostSaleTicketTable
+import com.amaxoniaerp.features.posventa.domain.KitchenPrintGroup
+import com.amaxoniaerp.features.posventa.domain.KitchenSale
+import com.amaxoniaerp.features.posventa.domain.PostSaleGateway
+import com.amaxoniaerp.features.posventa.domain.PostSaleTicket
 import com.zaxxer.hikari.HikariDataSource
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
@@ -33,10 +41,15 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
 import io.ktor.server.testing.ApplicationTestBuilder
 import io.ktor.server.testing.testApplication
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.joinAll
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.jetbrains.exposed.sql.Database
+import org.jetbrains.exposed.sql.SchemaUtils
 import org.jetbrains.exposed.sql.transactions.transaction
 import java.security.MessageDigest
 import kotlin.test.AfterTest
@@ -56,6 +69,11 @@ class KioskVenezuelaFiscalTest {
     private val json = KioskTestSupport.json
     private val token = KioskTestSupport.companyToken(countryCode = "VE", adminDb = "empresa_ve")
     private val flow = FakeFlow()
+    private val mailed = mutableListOf<String>()
+    private val background = Job()
+
+    /** El correo y los reintentos van en segundo plano: se espera a que terminen. */
+    private suspend fun awaitBackground() = background.children.toList().joinAll()
 
     @BeforeTest
     fun setUp() {
@@ -72,8 +90,45 @@ class KioskVenezuelaFiscalTest {
         }
         val orders = KioskOrderRepository()
         service = KioskService(UnlockRateLimiter(), databaseResolver = { _, _ -> database }, kioskOrderRepository = orders)
-        fiscalService = KioskFiscalService({ _, _ -> database }, orders, KioskFiscalRepository(), flow, epochSeconds = { NOW })
+        fiscalService =
+            KioskFiscalService({ _, _ -> database }, orders, KioskFiscalRepository(), flow, { NOW }, newPostSale())
     }
+
+    private fun newPostSale(): KioskPostSale {
+        val gateway =
+            object : PostSaleGateway {
+                override suspend fun sendToKitchen(
+                    ticket: PostSaleTicket,
+                    sale: KitchenSale,
+                ): List<KitchenPrintGroup> = emptyList()
+
+                override suspend fun mailInvoice(ticket: PostSaleTicket) {
+                    mailed += ticket.documentId.trim()
+                }
+            }
+        val tickets = PostSaleTicketRepository()
+        val scope = CoroutineScope(Dispatchers.IO + background)
+        return KioskPostSale(tickets, gateway, InvoiceMailer(tickets, gateway, scope, emptyList()), KioskFiscalRepository(), scope)
+    }
+
+    @Test
+    fun `la factura se manda por correo cuando la maquina le da numero`() =
+        testApplication {
+            transaction(database) { SchemaUtils.create(PostSaleTicketTable) }
+            configurePrinter()
+            val client = client()
+            client.invoiced("order-1")
+
+            flow.confirmation = FiscalConfirmation(fiscalNumber = null, canRetry = true, message = "Sin papel")
+            client.confirm("order-1", buildJsonObject { put("success", false) })
+            awaitBackground()
+            assertTrue(mailed.isEmpty(), "todavía no tiene número")
+
+            flow.confirmation = FiscalConfirmation(fiscalNumber = "00000321", canRetry = false, message = null)
+            client.confirm("order-1", buildJsonObject { put("success", true) })
+            awaitBackground()
+            assertEquals(listOf("F-order-1"), mailed)
+        }
 
     @AfterTest
     fun tearDown() {

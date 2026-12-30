@@ -14,15 +14,25 @@ import com.amaxoniaerp.features.items.data.ItemsTablePA
 import com.amaxoniaerp.features.kiosk.application.KioskService
 import com.amaxoniaerp.features.kiosk.application.PlaceKioskOrderService
 import com.amaxoniaerp.features.kiosk.application.UnlockRateLimiter
+import com.amaxoniaerp.features.kiosk.application.dispatch.KioskPostSale
 import com.amaxoniaerp.features.kiosk.data.KioskOrderItemModifierTable
 import com.amaxoniaerp.features.kiosk.data.KioskOrderItemTable
 import com.amaxoniaerp.features.kiosk.data.KioskOrderRepository
 import com.amaxoniaerp.features.kiosk.data.KioskOrderTable
+import com.amaxoniaerp.features.kiosk.data.fiscal.KioskFiscalRepository
 import com.amaxoniaerp.features.kiosk.domain.KioskPayResponse
 import com.amaxoniaerp.features.kiosk.domain.KioskPaymentRequest
 import com.amaxoniaerp.features.kiosk.route.KioskTestSupport.kioskClient
 import com.amaxoniaerp.features.kiosk.route.KioskTestSupport.kioskHeaders
 import com.amaxoniaerp.features.pos.data.CajaFormaPagoTable
+import com.amaxoniaerp.features.posventa.application.InvoiceMailer
+import com.amaxoniaerp.features.posventa.data.PostSaleTicketRepository
+import com.amaxoniaerp.features.posventa.data.PostSaleTicketTable
+import com.amaxoniaerp.features.posventa.domain.KitchenPrintGroup
+import com.amaxoniaerp.features.posventa.domain.KitchenSale
+import com.amaxoniaerp.features.posventa.domain.PostSaleException
+import com.amaxoniaerp.features.posventa.domain.PostSaleGateway
+import com.amaxoniaerp.features.posventa.domain.PostSaleTicket
 import com.amaxoniaerp.features.sales.application.ProcessSaleUseCase
 import com.amaxoniaerp.features.sales.data.ProcessSaleTransactionalRepository
 import com.amaxoniaerp.features.sales.data.SalesFacturaTablePA
@@ -38,6 +48,10 @@ import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
 import io.ktor.server.testing.testApplication
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.joinAll
 import org.jetbrains.exposed.sql.Database
 import org.jetbrains.exposed.sql.SchemaUtils
 import org.jetbrains.exposed.sql.insert
@@ -47,6 +61,7 @@ import java.math.BigDecimal
 import java.math.RoundingMode
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.util.Base64
 import java.util.UUID
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -58,6 +73,12 @@ import kotlin.test.assertTrue
 
 /** Pago con tarjeta de un pedido de kiosco: apertura de caja, venta/facturación y despacho. */
 class KioskPaymentRoutesTest {
+    private val flow = FakeFlow()
+    private val background = Job()
+
+    /** El correo y los reintentos van en segundo plano: se espera a que terminen. */
+    private suspend fun awaitBackground() = background.children.toList().joinAll()
+
     private lateinit var dataSource: HikariDataSource
     private lateinit var database: Database
     private lateinit var kioskService: KioskService
@@ -116,6 +137,7 @@ class KioskPaymentRoutesTest {
                         kioskOrderRepository = kioskOrderRepository,
                         cajaSessionWorkflow = CajaSessionWorkflow(ExposedCajaSessionStore()),
                         processSaleUseCase = ProcessSaleUseCase(saleRepo, feFactory),
+                        postSale = newPostSale(),
                     ),
             )
 
@@ -195,6 +217,122 @@ class KioskPaymentRoutesTest {
             }
         }
     }
+
+    private fun newPostSale(): KioskPostSale {
+        val tickets = PostSaleTicketRepository()
+        val scope = CoroutineScope(Dispatchers.IO + background)
+        val mailer = InvoiceMailer(tickets, flow, scope, retryDelaysMs = emptyList())
+        return KioskPostSale(tickets, flow, mailer, KioskFiscalRepository(), scope, timeoutMs = 2_000, retryDelayMs = 1)
+    }
+
+    private fun createTicketTable() = transaction(database) { SchemaUtils.create(PostSaleTicketTable) }
+
+    private fun configureKitchenPrinter() =
+        transaction(database) {
+            exec("UPDATE parametros_generales SET kiosco_destino_pedido = 'IMPRESORA_COCINA', kiosco_impresora_cocina_ip = '10.0.0.9'")
+        }
+
+    private fun KioskPayResponse.printed(): List<Pair<String, String>> =
+        kitchenTickets.map { it.host to String(Base64.getDecoder().decode(it.data), Charsets.US_ASCII) }
+
+    /** Flow de mentira: guarda lo que se le pide. */
+    private class FakeFlow : PostSaleGateway {
+        var groups = emptyList<KitchenPrintGroup>()
+        var kitchenDown = false
+        val kitchen = mutableListOf<Pair<PostSaleTicket, KitchenSale>>()
+        val mailed = mutableListOf<PostSaleTicket>()
+
+        override suspend fun sendToKitchen(
+            ticket: PostSaleTicket,
+            sale: KitchenSale,
+        ): List<KitchenPrintGroup> {
+            kitchen += ticket to sale
+            if (kitchenDown) throw PostSaleException("sin red")
+            return groups
+        }
+
+        override suspend fun mailInvoice(ticket: PostSaleTicket) {
+            mailed += ticket
+        }
+    }
+
+    @Test
+    fun `el pago manda el pedido a Flow devuelve las comandas y pide el correo`() =
+        testApplication {
+            createTicketTable()
+            flow.groups = listOf(KitchenPrintGroup("Parrilla", "10.0.0.30", listOf(1)))
+            val orderId = UUID.randomUUID().toString()
+            insertTestOrder(orderId)
+            val client = kioskClient(kioskService)
+
+            val paid = json.decodeFromString<KioskPayResponse>(client.pay(orderId).bodyAsText())
+
+            val (host, text) = paid.printed().single()
+            assertEquals("10.0.0.30", host)
+            listOf("PARRILLA", "K1-001", "Hamburguesa Clasica", "Sin cebolla").forEach { assertTrue(it in text, "falta $it") }
+            val (ticket, sale) = flow.kitchen.single()
+            assertEquals(KioskTestSupport.COMPANY_DB to orderId, ticket.companyDb to ticket.documentId)
+            assertEquals(listOf(1, KioskTestSupport.SELLER_ID, 3), listOf(sale.idSucursal, sale.codVendedor, sale.idAlmacen))
+            assertTrue(sale.idCajaSecuencia.isNotBlank())
+            awaitBackground()
+            assertEquals("INV-TEST-001", flow.mailed.single().documentId)
+
+            // La respuesta se perdió y el kiosco repite el pago: vuelve a recibir la comanda, sin otro correo.
+            val again = json.decodeFromString<KioskPayResponse>(client.pay(orderId).bodyAsText())
+            assertEquals(paid.kitchenTickets, again.kitchenTickets)
+            awaitBackground()
+            assertEquals(1, flow.mailed.size)
+        }
+
+    @Test
+    fun `si Flow no contesta el pedido sale completo en la impresora de cocina y se reintenta la pantalla`() =
+        testApplication {
+            createTicketTable()
+            configureKitchenPrinter()
+            flow.kitchenDown = true
+            val orderId = UUID.randomUUID().toString()
+            insertTestOrder(orderId)
+
+            val response = kioskClient(kioskService).pay(orderId)
+
+            assertEquals(HttpStatusCode.OK, response.status)
+            val (host, text) = json.decodeFromString<KioskPayResponse>(response.bodyAsText()).printed().single()
+            assertEquals("10.0.0.9", host)
+            assertTrue("COMANDA DE COCINA" in text)
+            awaitBackground()
+            assertEquals(4, flow.kitchen.size, "el pago y tres reintentos")
+        }
+
+    @Test
+    fun `una empresa sin la migracion cobra igual y conserva la impresora de cocina`() =
+        testApplication {
+            configureKitchenPrinter()
+            val orderId = UUID.randomUUID().toString()
+            insertTestOrder(orderId)
+
+            val paid = json.decodeFromString<KioskPayResponse>(kioskClient(kioskService).pay(orderId).bodyAsText())
+
+            assertEquals("FACTURADO", paid.status)
+            assertEquals("10.0.0.9", paid.printed().single().first)
+            awaitBackground()
+            assertTrue(flow.kitchen.isEmpty() && flow.mailed.isEmpty())
+        }
+
+    @Test
+    fun `con la factura electronica rechazada se prepara el pedido pero no se manda el correo`() =
+        testApplication {
+            createTicketTable()
+            feResultToReturn = ElectronicInvoiceResult.Failure(codigo = "500", mensaje = "Rechazada")
+            val orderId = UUID.randomUUID().toString()
+            insertTestOrder(orderId)
+
+            val paid = json.decodeFromString<KioskPayResponse>(kioskClient(kioskService).pay(orderId).bodyAsText())
+
+            assertEquals("PAID_PENDING_INVOICE", paid.status)
+            assertEquals(1, flow.kitchen.size)
+            awaitBackground()
+            assertTrue(flow.mailed.isEmpty())
+        }
 
     @AfterTest
     fun tearDown() {

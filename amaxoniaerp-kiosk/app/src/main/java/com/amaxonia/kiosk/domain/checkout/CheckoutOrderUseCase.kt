@@ -79,6 +79,8 @@ class CheckoutOrderUseCase(
     private val pendingPaymentDao: PendingPaymentDao,
     /** A sale paid earlier has just been registered, with the customer already gone. */
     private val onLateRegistration: (orderId: String) -> Unit = {},
+    /** A sale has just been registered, now or later: its order goes to the kitchen. */
+    private val onRegistered: (KioskPaymentResponse) -> Unit = {},
 ) {
     private val outboxMutex = Mutex()
 
@@ -166,7 +168,10 @@ class CheckoutOrderUseCase(
             createPendingPayment(quote, payment, PaymentMethod.CARD, option.id).toRequest()
         return withContext(NonCancellable) {
             apiClient.payOrder(quote.orderId, request).fold(
-                onSuccess = { response -> CheckoutResult.Success(quote = quote, payment = payment, paymentResponse = response) },
+                onSuccess = { response ->
+                    onRegistered(response)
+                    CheckoutResult.Success(quote = quote, payment = payment, paymentResponse = response)
+                },
                 onFailure = { error ->
                     CheckoutResult.RegistrationFailed(
                         message = (error as? KioskApiException)?.serverMessage ?: error.message.orEmpty(),
@@ -195,6 +200,7 @@ class CheckoutOrderUseCase(
                 apiClient.payOrder(quote.orderId, pendingPayment.toRequest()).fold(
                     onSuccess = { response ->
                         pendingPaymentDao.update(pendingPayment.copy(status = PendingPayment.STATUS_SYNCED))
+                        onRegistered(response)
                         CheckoutResult.Success(quote = quote, payment = payment, paymentResponse = response)
                     },
                     onFailure = { error ->
@@ -216,8 +222,9 @@ class CheckoutOrderUseCase(
         outboxMutex.withLock {
             pendingPaymentDao.getByStatus(PendingPayment.STATUS_PENDING).map { pending ->
                 apiClient.payOrder(pending.orderId, pending.toRequest()).fold(
-                    onSuccess = {
+                    onSuccess = { response ->
                         pendingPaymentDao.update(pending.copy(status = PendingPayment.STATUS_SYNCED, lastError = null))
+                        onRegistered(response)
                         onLateRegistration(pending.orderId)
                         SyncPendingResult(orderId = pending.orderId, success = true)
                     },

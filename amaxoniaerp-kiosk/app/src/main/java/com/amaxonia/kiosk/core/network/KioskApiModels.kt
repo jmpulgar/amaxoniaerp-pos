@@ -335,6 +335,17 @@ data class KioskPaymentResponse(
     val invoice: KioskInvoiceInfo? = null,
     val dispatch: String,
     val receipt: KioskReceipt,
+    /** Kitchen tickets this kiosk prints on the store's network; empty when there is nothing to print. */
+    val kitchenTickets: List<KioskKitchenTicketDto> = emptyList(),
+)
+
+/** Ready to be sent as is: [data] is the ESC/POS document in Base64. */
+@Serializable
+data class KioskKitchenTicketDto(
+    val station: String = "",
+    val host: String,
+    val port: Int,
+    val data: String,
 )
 
 /** [job] is Flow's `TrabajoFiscal` untouched; null = nothing to print ([fiscalNumber] or [message] say why). */

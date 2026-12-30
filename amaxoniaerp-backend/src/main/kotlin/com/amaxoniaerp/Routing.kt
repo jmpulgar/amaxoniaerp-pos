@@ -177,11 +177,11 @@ private fun Route.installPosRoutes(deps: AppDependencies) {
     )
 
     promotionsRoutes(deps.repositories.promotionsRepository)
-    salesRoutes(deps.mesas.processSaleUseCase)
+    salesRoutes(deps.mesas.processSaleUseCase, deps.invoiceMailer)
     creditNoteRoutes(deps.fiscal.creditNoteDependencies.creditNoteService)
     pedidoRoutes(deps.repositories.pedidoRepository)
     cobranzaRoutes(deps.repositories.cobranzaRepository)
-    electronicInvoiceRoutes(deps.fiscal.feDependencies.feFactory)
+    electronicInvoiceRoutes(deps.fiscal.feDependencies.feFactory, deps.invoiceMailer)
 
     assetsRoutes(assetsBaseUrls = deps.routingConfig.assetsBaseUrls, dataBasePath = deps.routingConfig.dataBasePath)
     kioskRoutes(deps.kiosk.kioskService, deps.kiosk.kioskFiscalService)
@@ -189,7 +189,7 @@ private fun Route.installPosRoutes(deps: AppDependencies) {
     // Rutas auxiliares que aún podrían necesitar refactoring
     clientsRoutes(deps.repositories.clientsRepository, deps.clients.lookupService)
     clientTypesRoutes(deps.repositories.clientTypesRepository)
-    facturasRoutes(deps.repositories.facturasRepository, deps.fiscal.feDependencies.panamaProcessor)
+    facturasRoutes(deps.repositories.facturasRepository, deps.fiscal.feDependencies.panamaProcessor, deps.invoiceMailer)
     geographyRoutes(deps.repositories.geographyRepository)
     sucursalesRoutes(deps.repositories.sucursalRepository)
 }

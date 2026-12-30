@@ -19,6 +19,7 @@ import com.amaxoniaerp.features.mesas.data.PedidoMesaRepository
 import com.amaxoniaerp.features.mesas.data.SesionMesaRepository
 import com.amaxoniaerp.features.pedidos.data.PedidoRepository
 import com.amaxoniaerp.features.pos.data.FormasPagoRepository
+import com.amaxoniaerp.features.posventa.application.InvoiceMailer
 import com.amaxoniaerp.features.promotions.data.PromotionsRepository
 import com.amaxoniaerp.features.sales.application.ProcessSaleUseCase
 import com.amaxoniaerp.features.sucursales.data.SucursalRepository
@@ -36,6 +37,7 @@ class AppDependencies(
     val fiscal: FiscalDependencies,
     val kiosk: KioskDependencies,
     val clients: ClientDependencies,
+    val invoiceMailer: InvoiceMailer,
     val routingConfig: RoutingConfig,
 )
 

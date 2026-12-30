@@ -2,6 +2,7 @@ package com.amaxoniaerp.features.sales.route
 
 import com.amaxoniaerp.core.tenant.connectDatabase
 import com.amaxoniaerp.core.tenant.resolveCompanyRequestContext
+import com.amaxoniaerp.features.posventa.application.InvoiceMailer
 import com.amaxoniaerp.features.sales.application.ProcessSaleUseCase
 import com.amaxoniaerp.features.sales.domain.ProcessSaleRequest
 import io.ktor.http.HttpStatusCode
@@ -14,8 +15,11 @@ import io.ktor.server.routing.post
 import io.ktor.server.routing.route
 import org.slf4j.LoggerFactory
 
-fun Route.salesRoutes(processSaleUseCase: ProcessSaleUseCase) {
-    val handlers = SalesHandlers(processSaleUseCase)
+fun Route.salesRoutes(
+    processSaleUseCase: ProcessSaleUseCase,
+    invoiceMailer: InvoiceMailer,
+) {
+    val handlers = SalesHandlers(processSaleUseCase, invoiceMailer)
 
     authenticate {
         route("/api/pos/ventas") {
@@ -30,6 +34,7 @@ fun Route.salesRoutes(processSaleUseCase: ProcessSaleUseCase) {
  */
 internal class SalesHandlers(
     private val processSaleUseCase: ProcessSaleUseCase,
+    private val invoiceMailer: InvoiceMailer,
 ) {
     private val log = LoggerFactory.getLogger("SalesRoutes")
 
@@ -58,6 +63,7 @@ internal class SalesHandlers(
                 result.codFactura,
                 result.codEstatus,
             )
+            invoiceMailer.afterSale(companyDb, ctx.adminDb, ctx.countryCode, request, result)
             call.respond(HttpStatusCode.Created, result)
         }
 }

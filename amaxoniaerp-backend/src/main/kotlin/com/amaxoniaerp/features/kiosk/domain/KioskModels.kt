@@ -301,6 +301,17 @@ data class KioskPayResponse(
     val dispatch: String,
     val receipt: KioskReceipt,
     val status: String,
+    /** Comandas que el kiosco imprime en la red del local; vacío si no hay ninguna. */
+    val kitchenTickets: List<KioskKitchenTicketDto> = emptyList(),
+)
+
+/** Comanda lista para enviar tal cual a la impresora: [data] son los bytes ESC/POS en Base64. */
+@Serializable
+data class KioskKitchenTicketDto(
+    val station: String,
+    val host: String,
+    val port: Int,
+    val data: String,
 )
 
 /** Punto de pago de la caja; [idFormaPago] es `caja_forma_pago.id_forma_pago` con que se registra lo cobrado. */

@@ -2,7 +2,7 @@ package com.amaxoniaerp.features.kiosk.application.dispatch
 
 import com.amaxoniaerp.features.kiosk.domain.KioskOrderRecord
 import java.io.ByteArrayOutputStream
-import java.nio.charset.Charset
+import java.text.Normalizer
 
 object EscPosKitchenTicketBuilder {
     private val ESC_INIT = byteArrayOf(0x1B, 0x40)
@@ -12,18 +12,20 @@ object EscPosKitchenTicketBuilder {
     private val BOLD_OFF = byteArrayOf(0x1B, 0x45, 0x00)
     private val DOUBLE_SIZE = byteArrayOf(0x1D, 0x21, 0x11)
     private val NORMAL_SIZE = byteArrayOf(0x1D, 0x21, 0x00)
+    private val ACCENTS = Regex("\\p{Mn}+")
+    private val CONTROL = Regex("\\p{Cntrl}")
     private val FEED_AND_CUT = byteArrayOf(0x1B, 0x64, 0x03, 0x1D, 0x56, 0x41, 0x00)
 
     fun buildTicket(
         order: KioskOrderRecord,
         itemNames: Map<Int, String> = emptyMap(),
-        charset: Charset = Charsets.ISO_8859_1,
+        station: String = "",
     ): ByteArray {
         val out = ByteArrayOutputStream()
 
         fun write(bytes: ByteArray) = out.write(bytes)
 
-        fun writeText(text: String) = out.write(text.toByteArray(charset))
+        fun writeText(text: String) = out.write(plain(text).toByteArray(Charsets.US_ASCII))
 
         fun writeLine(text: String = "") {
             writeText(text)
@@ -37,7 +39,7 @@ object EscPosKitchenTicketBuilder {
         write(ALIGN_CENTER)
         write(BOLD_ON)
         writeLine("================================")
-        writeLine("*** COMANDA DE COCINA ***")
+        writeLine(if (station.isBlank()) "*** COMANDA DE COCINA ***" else "*** ${station.trim().uppercase()} ***")
         writeLine("================================")
         write(BOLD_OFF)
 
@@ -94,4 +96,11 @@ object EscPosKitchenTicketBuilder {
 
         return out.toByteArray()
     }
+
+    /** Sin acentos: la tabla de caracteres cambia de una impresora a otra y saldrían símbolos raros. */
+    private fun plain(text: String): String =
+        Normalizer
+            .normalize(text, Normalizer.Form.NFD)
+            .replace(ACCENTS, "")
+            .replace(CONTROL, " ")
 }

@@ -5,6 +5,7 @@ import com.amaxoniaerp.core.tenant.resolveCompanyRequestContext
 import com.amaxoniaerp.features.electronicinvoice.application.ElectronicInvoiceProcessorFactory
 import com.amaxoniaerp.features.electronicinvoice.domain.ElectronicInvoiceResult
 import com.amaxoniaerp.features.electronicinvoice.domain.IncidenciaFiscal
+import com.amaxoniaerp.features.posventa.application.InvoiceMailer
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.auth.authenticate
@@ -21,8 +22,11 @@ import kotlinx.serialization.Serializable
  * complementario a la integración automática en [ProcessSaleUseCase] y sirve
  * para reenvíos, reintentos o envíos diferidos.
  */
-fun Route.electronicInvoiceRoutes(factory: ElectronicInvoiceProcessorFactory) {
-    val handlers = ElectronicInvoiceHandlers(factory)
+fun Route.electronicInvoiceRoutes(
+    factory: ElectronicInvoiceProcessorFactory,
+    invoiceMailer: InvoiceMailer,
+) {
+    val handlers = ElectronicInvoiceHandlers(factory, invoiceMailer)
 
     authenticate {
         route("/api/facturacion-electronica") {
@@ -97,6 +101,7 @@ data class ElectronicInvoiceBadRequestResponse(
  */
 internal class ElectronicInvoiceHandlers(
     private val factory: ElectronicInvoiceProcessorFactory,
+    private val invoiceMailer: InvoiceMailer,
 ) {
     suspend fun enviar(call: ApplicationCall) =
         run {
@@ -115,7 +120,10 @@ internal class ElectronicInvoiceHandlers(
             val processor = factory.forCountry(ctx.countryCode)
 
             when (val result = processor.processElectronicInvoice(database, invoiceId)) {
-                is ElectronicInvoiceResult.Success -> call.respondSuccess(result)
+                is ElectronicInvoiceResult.Success -> {
+                    invoiceMailer.send(database, ctx.adminDb, invoiceId)
+                    call.respondSuccess(result)
+                }
                 is ElectronicInvoiceResult.Failure -> call.respondFailure(result)
                 is ElectronicInvoiceResult.NotApplicable -> call.respondNotApplicable(result)
                 is ElectronicInvoiceResult.UnsupportedDocumentType -> call.respondUnsupported(result)

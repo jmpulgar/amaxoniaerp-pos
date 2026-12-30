@@ -26,6 +26,7 @@ import com.amaxonia.kiosk.domain.payment.PaymentMethod
 import com.amaxonia.kiosk.domain.payment.PaymentTerminal
 import com.amaxonia.kiosk.domain.session.SessionResetter
 import com.amaxonia.kiosk.hardware.fiscal.PnpHttpLink
+import com.amaxonia.kiosk.hardware.kitchen.KitchenTicketPrinter
 import com.amaxonia.kiosk.hardware.locktask.LockTaskController
 import com.amaxonia.kiosk.hardware.printer.KioskPrinter
 import com.amaxonia.kiosk.hardware.printer.SunmiPrinterManager
@@ -106,12 +107,14 @@ class AppGraph(
             links = mapOf(PnpHttpLink.PROTOCOL to PnpHttpLink()),
         )
     val fiscalInvoiceSession: FiscalInvoiceSession = FiscalInvoiceSession(fiscalInvoiceUseCase, appScope, ::hasFiscalPrinter)
+    private val kitchenTicketPrinter = KitchenTicketPrinter(appScope)
     val checkoutUseCase: CheckoutOrderUseCase =
         CheckoutOrderUseCase(
             apiClient = apiClient,
             paymentTerminal = paymentTerminal,
             pendingPaymentDao = pendingPaymentDao,
             onLateRegistration = fiscalInvoiceSession::printLater,
+            onRegistered = { kitchenTicketPrinter.print(it.kitchenTickets) },
         )
     val paymentReviewUseCase: PaymentReviewUseCase = PaymentReviewUseCase(apiClient, pendingPaymentDao, checkoutUseCase)
     val yappyCheckoutUseCase: YappyCheckoutUseCase = YappyCheckoutUseCase(apiClient, checkoutUseCase)

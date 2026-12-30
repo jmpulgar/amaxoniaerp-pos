@@ -4,14 +4,14 @@ import com.amaxoniaerp.core.time.BusinessClock
 import com.amaxoniaerp.features.caja.application.CajaSessionWorkflow
 import com.amaxoniaerp.features.caja.domain.AperturaRequest
 import com.amaxoniaerp.features.caja.domain.CajaSecuencia
-import com.amaxoniaerp.features.kiosk.application.dispatch.KioskDispatchConfig
-import com.amaxoniaerp.features.kiosk.application.dispatch.OrderDispatchPolicyFactory
+import com.amaxoniaerp.features.kiosk.application.dispatch.KioskPostSale
 import com.amaxoniaerp.features.kiosk.data.KioskCardOptionRepository
 import com.amaxoniaerp.features.kiosk.data.KioskCardTerminalRepository
 import com.amaxoniaerp.features.kiosk.data.KioskOrderRepository
 import com.amaxoniaerp.features.kiosk.data.KioskSettingsRepository
 import com.amaxoniaerp.features.kiosk.domain.KioskCardTerminal
 import com.amaxoniaerp.features.kiosk.domain.KioskInvoiceInfo
+import com.amaxoniaerp.features.kiosk.domain.KioskKitchenTicketDto
 import com.amaxoniaerp.features.kiosk.domain.KioskOrderEstado
 import com.amaxoniaerp.features.kiosk.domain.KioskOrderRecord
 import com.amaxoniaerp.features.kiosk.domain.KioskPayResponse
@@ -42,7 +42,7 @@ class PlaceKioskOrderService(
     private val kioskOrderRepository: KioskOrderRepository = KioskOrderRepository(),
     private val cajaSessionWorkflow: CajaSessionWorkflow? = null,
     private val processSaleUseCase: ProcessSaleUseCase? = null,
-    private val dispatchPolicyFactory: OrderDispatchPolicyFactory = OrderDispatchPolicyFactory(),
+    private val postSale: KioskPostSale? = null,
     private val yappyPaymentVerifier: KioskYappyPaymentVerifier? = null,
     private val kioskSettingsRepository: KioskSettingsRepository = KioskSettingsRepository(),
     private val kioskCardOptionRepository: KioskCardOptionRepository = KioskCardOptionRepository(),
@@ -75,7 +75,7 @@ class PlaceKioskOrderService(
         val prereqs = loadSalePrerequisites(database, kioskContext, order)
         val payment =
             resolveSalePayment(method, request, prereqs, cardFormaPagoId)
-                ?: return completeYappyWithoutPaymentMethod(database, order, request, prereqs, kioskContext.countryCode)
+                ?: return completeYappyWithoutPaymentMethod(database, order, request, prereqs, kioskContext)
 
         // 1. Asegurar secuencia de caja abierta para hoy (auto-close si había una de un día anterior)
         val activeSecuencia = ensureOpenSessionForToday(database, kioskContext, prereqs.branchSerie)
@@ -90,8 +90,9 @@ class PlaceKioskOrderService(
 
         persistPayment(database, order.id, finalEstado, saleResult.idFactura, payment, saleResult.feError)
 
-        // 4. Ejecutar política de despacho configurada (Retiro en mostrador, Impresora cocina o Mesas)
-        dispatchOrder(order, prereqs)
+        // 4. Factura por correo y comandas (pantalla en Flow; las impresas las imprime el kiosco)
+        if (!isPendingInvoice) postSale?.invoiced(database, kioskContext, saleResult.idFactura)
+        val kitchenTickets = sendToKitchen(database, kioskContext, order, prereqs, activeSecuencia.idCajaSecuencia)
 
         // 5. Construir comprobante (recibo 80mm) y respuesta
         return buildPayResponse(
@@ -101,6 +102,7 @@ class PlaceKioskOrderService(
             prereqs = prereqs,
             status = statusResponse,
             countryCode = kioskContext.countryCode,
+            kitchenTickets = kitchenTickets,
         )
     }
 
@@ -205,7 +207,7 @@ class PlaceKioskOrderService(
         order: KioskOrderRecord,
         request: KioskPaymentRequest,
         prereqs: KioskSalePrerequisites,
-        countryCode: String,
+        kioskContext: KioskRequestContext,
     ): KioskPayResponse {
         val transactionId = request.transactionId.trim()
         val payment = KioskSalePayment.yappy(transactionId, idFormaPago = 0)
@@ -213,7 +215,7 @@ class PlaceKioskOrderService(
         logger.warn("Pedido {} pagado con Yappy sin forma de pago YAPPY configurada", order.codigoPedido)
 
         persistPayment(database, order.id, "PAGADO_SIN_FACTURA", null, payment, motivo.take(MOTIVO_MAX_LENGTH))
-        dispatchOrder(order, prereqs)
+        val kitchenTickets = sendToKitchen(database, kioskContext, order, prereqs)
 
         return buildPayResponse(
             order = order,
@@ -221,7 +223,8 @@ class PlaceKioskOrderService(
             receiptPayment = payment.receipt,
             prereqs = prereqs,
             status = "PAID_PENDING_INVOICE",
-            countryCode = countryCode,
+            countryCode = kioskContext.countryCode,
+            kitchenTickets = kitchenTickets,
         )
     }
 
@@ -246,19 +249,14 @@ class PlaceKioskOrderService(
         )
     }
 
-    private suspend fun dispatchOrder(
+    /** El cobro ya está registrado: nada de lo que falle aquí puede llegarle al cliente. */
+    private suspend fun sendToKitchen(
+        database: Database,
+        kioskContext: KioskRequestContext,
         order: KioskOrderRecord,
         prereqs: KioskSalePrerequisites,
-    ) {
-        runCatching {
-            val policy = dispatchPolicyFactory.getPolicy(prereqs.dispatchDestination)
-            val dispatchConfig = KioskDispatchConfig(kitchenPrinterIp = prereqs.kitchenPrinterIp)
-            val itemNames = prereqs.itemDetails.mapValues { it.value.description }
-            policy.dispatch(order, dispatchConfig, itemNames)
-        }.onFailure { err ->
-            logger.warn("Dispatch execution failed for order {}: {}", order.codigoPedido, err.message)
-        }
-    }
+        idCajaSecuencia: String = "",
+    ): List<KioskKitchenTicketDto> = postSale?.sendToKitchen(database, kioskContext, order, prereqs, idCajaSecuencia).orEmpty()
 
     private suspend fun ensureOpenSessionForToday(
         database: Database,
@@ -494,6 +492,7 @@ class PlaceKioskOrderService(
         prereqs: KioskSalePrerequisites,
         status: String,
         countryCode: String,
+        kitchenTickets: List<KioskKitchenTicketDto>,
     ): KioskPayResponse {
         var totalSubtotal = BigDecimal.ZERO
         val receiptLines =
@@ -558,6 +557,7 @@ class PlaceKioskOrderService(
             dispatch = prereqs.dispatchDestination,
             receipt = receipt,
             status = status,
+            kitchenTickets = kitchenTickets,
         )
     }
 
@@ -629,6 +629,8 @@ class PlaceKioskOrderService(
             dispatch = prereqs.dispatchDestination,
             receipt = receipt,
             status = statusResponse,
+            // El kiosco repite el pago cuando no recibió la respuesta: sin esto se quedaría sin imprimir.
+            kitchenTickets = sendToKitchen(database, kioskContext, order, prereqs),
         )
     }
 }
